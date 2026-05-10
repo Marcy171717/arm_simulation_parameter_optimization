@@ -1,0 +1,61 @@
+{
+  "badminton_best_mode": "Constant 90 deg",
+  "badminton_score": 0.2989142372005783,
+  "badminton_params": {
+    "lift_tab_distance_mm": 49.99999938205635,
+    "wrist_spring_stiffness_Nm_per_rad": 20.298381387630915,
+    "elbow_spring_stiffness_Nm_per_rad": 1.0000000362010848,
+    "harness_attachment_y_mm": 111.54706632116411,
+    "shoulder_to_cable_moment_arm_mm": 71.36751612094181
+  },
+  "spec_params": {
+    "lift_tab_distance_mm": 49.999999342960955,
+    "wrist_spring_stiffness_Nm_per_rad": 6.33712620245614,
+    "elbow_spring_stiffness_Nm_per_rad": 1.0000000574385286,
+    "harness_attachment_y_mm": 148.25345634311503,
+    "shoulder_to_cable_moment_arm_mm": 108.94081593785316
+  },
+  "spec_min_tension_N": 42320.75787381311,
+  "sport_comparison": {
+    "badminton": {
+      "tension_N": 134.91548572264307,
+      "efficiency": 0.13169716611512342,
+      "wrist_energy_J": 0.7920052914454423,
+      "elbow_ROM_deg": 120.0,
+      "specs": "PASS",
+      "priority": "torque and ROM"
+    },
+    "billiards": {
+      "tension_N": 37.39939087134105,
+      "efficiency": 0.47508760759879115,
+      "wrist_energy_J": 0.0,
+      "elbow_ROM_deg": 120.0,
+      "specs": "PASS",
+      "priority": "precision and stability"
+    },
+    "croquet": {
+      "tension_N": 37.39939087134105,
+      "efficiency": 0.47508760759879115,
+      "wrist_energy_J": 0.0,
+      "elbow_ROM_deg": 120.0,
+      "specs": "PASS",
+      "priority": "low force, controlled"
+    },
+    "shuffleboard": {
+      "tension_N": 32.388822580645176,
+      "efficiency": 0.5485839162716347,
+      "wrist_energy_J": 0.0,
+      "elbow_ROM_deg": 120.0,
+      "specs": "PASS",
+      "priority": "constant force delivery"
+    },
+    "racquet_sports": {
+      "tension_N": 134.91548572264307,
+      "efficiency": 0.13169716611512342,
+      "wrist_energy_J": 0.7920052914454423,
+      "elbow_ROM_deg": 120.0,
+      "specs": "PASS",
+      "priority": "torque and ROM (similar to badminton)"
+    }
+  }
+}

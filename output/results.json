@@ -1,0 +1,19 @@
+{
+  "cable_excursion_mm": 100.0,
+  "elbow_angle_deg": 60.0,
+  "wrap_angle_rad": 3.1415926535897927,
+  "cable_transmission_efficiency": 0.7107194853886994,
+  "cable_tension_required_N": 37.39939087134105,
+  "cable_tension_input_N": 52.62187352424558,
+  "elbow_torque_Nm": 1.0040535000000004,
+  "gravity_torque_Nm": 1.0040535000000004,
+  "net_torque_Nm": 0.0,
+  "elbow_spring_torque_Nm": 0.0,
+  "elbow_spring_energy_J": 0.0,
+  "wrist_spring_torque_Nm": 4.537856055185257,
+  "wrist_spring_energy_J": 0.7920052914454423,
+  "grip_efficiency_eta": 0.47508760759879115,
+  "cable_extension_mm": 0.0,
+  "force_transfer_pct_BW": 5.446248852678178,
+  "_WARNING_force_transfer": "spec_force_transfer_pct_BW meaning unverified"
+}
