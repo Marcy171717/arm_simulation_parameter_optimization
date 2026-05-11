@@ -13,30 +13,25 @@ CONFIG = {
     # ANTHROPOMETRY
     # ==========================================================
 
-    "forearm_length_mm": 460,
-    # !! DEPRECATED -- do not use this value directly in calculations.
-    # This is overwritten below by the derived block using correct geometry.
-    # Kept in dict for backward compatibility only.
-    # See prosthetic_forearm_tube_mm below for the correct value.
-    # Units: mm
-
-    "upper_arm_length_mm": 330,                # DEFAULT: 330
+    "upper_arm_length_mm": 281.7,                # DEFAULT: 281.7
     # Length of humerus (residual limb reference).
     # [Ref#9: De Leva 1996 | DOI: https://pubmed.ncbi.nlm.nih.gov/8872282/ -- VERIFIED]
     # Units: mm
+        # Anna Verified
 
+    # Forarm tube length is calculated from the upper arm length and the residual limb fraction see below for the formula
+    
     "residual_limb_fraction": 0.6,             # DEFAULT: 0.6
-    # Anna Varified
     # Fraction of humerus retained after amputation (60% = typical transhumeral).
     # [SOURCE: TEAM SOFT SPEC LIST -- no primary citation, verify with team]
     # Units: dimensionless
-    # Anna Approved
+    # Anna Verified
 
-    "user_body_mass_kg": 70.0,                 # DEFAULT: 70.0
+    "user_body_mass_kg": 73.0,                 # DEFAULT: 73.0
     # User body mass for %BW calculations.
-    # [SOURCE: WHO reference adult male median -- VERIFIED]
+    # [Ref#9: De Leva 1996 | DOI: https://pubmed.ncbi.nlm.nih.gov/8872282/ -- VERIFIED]
     # Units: kg
-    # Should be
+    # Anna Verified
 
     "prosthetic_forearm_mass_kg": 0.89,        # DEFAULT: 0.89
     # Total mass of prosthetic forearm assembly.
@@ -57,12 +52,15 @@ CONFIG = {
     # [Ref#9: De Leva 1996, Table 4, Males, Forearm row
     #  DOI: https://doi.org/10.1016/0021-9290(96)00011-2 -- VERIFIED]
     # Units: mm
+    # Anna Verified
+
 
     "sound_side_hand_mm": 187.9,
     # Adult male hand length, WJC to DAC3 (tip of middle finger).
     # [Ref#9: De Leva 1996, Table 4, Males, Hand row
     #  DOI: https://doi.org/10.1016/0021-9290(96)00011-2 -- VERIFIED]
     # Units: mm
+
 
     "ICRC_length_reduction_mm": 20.0,
     # Prosthetic forearm + TD should be shorter than sound side by this amount.
@@ -72,6 +70,12 @@ CONFIG = {
     #  Direct quote: "The length of the forearm, including the hook, should be
     #  1 to 2 cm shorter than the sound side." -- VERIFIED]
     # Units: mm
+
+    "override_prosthetic_forearm_tube_mm": None,
+    # Optional manual override for prosthetic forearm tube length.
+    # Default None = use derived value from anthropometry and TD geometry.
+    # Set to a float (mm) to force a custom tube length, e.g. 320.0.
+    # Units: mm (or None)
 
     # ==========================================================
     # CABLE SYSTEM
@@ -388,6 +392,10 @@ CONFIG["prosthetic_forearm_tube_mm"] = (
 #        = 436.8 - 127.0 = 309.8 mm
 # Units: mm
 
+if CONFIG["override_prosthetic_forearm_tube_mm"] is not None:
+    CONFIG["prosthetic_forearm_tube_mm"] = float(CONFIG["override_prosthetic_forearm_tube_mm"])
+    # Manual override enabled: user-provided tube length takes priority over derived value.
+
 # Overwrite the old wrong value with the correct derived value
 CONFIG["forearm_length_mm"] = CONFIG["prosthetic_forearm_tube_mm"]
 # [DERIVED: see prosthetic_forearm_tube_mm above -- replaces hardcoded 460]
@@ -428,18 +436,19 @@ CONFIG["prosthetic_COM_from_elbow_mm"] = (
 # Units: mm
 
 # --- Sanity check (printed on import if run directly, silent otherwise) ---
-_expected_total = 436.8
-_expected_tube  = 309.8
-_expected_COM   = 262.9
-_tol = 0.5  # mm tolerance for floating point
+if CONFIG["override_prosthetic_forearm_tube_mm"] is None:
+    _expected_total = 436.8
+    _expected_tube  = 309.8
+    _expected_COM   = 262.9
+    _tol = 0.5  # mm tolerance for floating point
 
-assert abs(CONFIG["prosthetic_total_length_mm"] - _expected_total) < _tol, \
-    f"prosthetic_total_length_mm = {CONFIG['prosthetic_total_length_mm']:.1f}, expected {_expected_total}"
-assert abs(CONFIG["prosthetic_forearm_tube_mm"] - _expected_tube) < _tol, \
-    f"prosthetic_forearm_tube_mm = {CONFIG['prosthetic_forearm_tube_mm']:.1f}, expected {_expected_tube}"
-assert abs(CONFIG["prosthetic_COM_from_elbow_mm"] - _expected_COM) < _tol, \
-    f"prosthetic_COM_from_elbow_mm = {CONFIG['prosthetic_COM_from_elbow_mm']:.1f}, expected {_expected_COM}"
-# If any assert fails, the numbers are wrong -- check source parameters.
+    assert abs(CONFIG["prosthetic_total_length_mm"] - _expected_total) < _tol, \
+        f"prosthetic_total_length_mm = {CONFIG['prosthetic_total_length_mm']:.1f}, expected {_expected_total}"
+    assert abs(CONFIG["prosthetic_forearm_tube_mm"] - _expected_tube) < _tol, \
+        f"prosthetic_forearm_tube_mm = {CONFIG['prosthetic_forearm_tube_mm']:.1f}, expected {_expected_tube}"
+    assert abs(CONFIG["prosthetic_COM_from_elbow_mm"] - _expected_COM) < _tol, \
+        f"prosthetic_COM_from_elbow_mm = {CONFIG['prosthetic_COM_from_elbow_mm']:.1f}, expected {_expected_COM}"
+    # If any assert fails, the numbers are wrong -- check source parameters.
 
 
 if __name__ == "__main__":
