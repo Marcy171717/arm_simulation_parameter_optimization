@@ -2,10 +2,10 @@
 generate_report.py -- Compile prosthetic arm simulation results into a Word document.
 
 Run: py -3 generate_report.py
-Output: ./output/prosthetic_arm_report.docx
+Output: ./output/prosthetic_arm_report.docx (or a timestamped .docx if that file is locked)
 """
 import os, json, sys, copy
-from datetime import date
+from datetime import date, datetime
 
 import matplotlib
 matplotlib.use("Agg")
@@ -16,10 +16,48 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml.ns import qn
 from docx.oxml import OxmlElement
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+
+# ── reference table ────────────────────────────────────────────────────
+# Keys match the [Ref#N] tags used in config.py, physics.py, validation.py.
+REFERENCES = {
+    1: ("Ayub et al. (2016)", "https://doi.org/10.1177/0309364616650077"),
+    2: ("Fryer (1992)",        "http://www.oandplibrary.org/alp/chap06-02.asp"),
+    3: ("NAP NBK453290",       "https://www.ncbi.nlm.nih.gov/books/NBK453290/"),
+    4: ("Ramasamy et al. (2022)", "https://doi.org/10.3390/app12020880"),
+    5: ("Smit et al. (2018)", "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5808823/"),
+    6: ("TRS/Steeper JAWS spec", ""),   # no public URL; physical doc
+    7: ("Zhang et al. (2016)", "https://doi.org/10.1515/hukin-2016-0006"),
+    9:  ("De Leva (1996)",      "https://doi.org/10.1016/0021-9290(96)00011-2"),
+    11: ("ICRC (2006)",         "https://www.icrc.org/sites/default/files/external/doc/en/assets/files/other/eng-trans-humeral.pdf"),
+}
 
 # ── paths ──────────────────────────────────────────────────────────────
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT  = os.path.join(BASE, "output")
+
+
+def save_report_docx(doc, out_dir, filename="prosthetic_arm_report.docx"):
+    """
+    Save the Word report. If the target file is locked (e.g. open in Word on
+    Windows), write a timestamped copy instead of failing.
+    """
+    os.makedirs(out_dir, exist_ok=True)
+    primary = os.path.join(out_dir, filename)
+    try:
+        doc.save(primary)
+        return primary
+    except PermissionError:
+        stem, ext = os.path.splitext(filename)
+        alt_name = f"{stem}_{datetime.now().strftime('%Y%m%d_%H%M%S')}{ext}"
+        alt_path = os.path.join(out_dir, alt_name)
+        doc.save(alt_path)
+        print(
+            f"\nNote: could not overwrite {filename} (often because it is open in Word). "
+            f"Saved under a new name instead."
+        )
+        return alt_path
+
 
 # ── helpers ────────────────────────────────────────────────────────────
 
@@ -32,6 +70,74 @@ def set_cell_bg(cell, hex_color):
     shd.set(qn("w:color"), "auto")
     shd.set(qn("w:fill"),  hex_color)
     tcPr.append(shd)
+
+
+def add_hyperlink_run(paragraph, url, display_text, superscript=False, size=8):
+    """
+    Append a clickable hyperlink run to an existing paragraph.
+    Falls back to plain blue text if url is empty.
+    """
+    if not url:
+        run = paragraph.add_run(display_text)
+        run.font.name  = "Calibri"
+        run.font.size  = Pt(size)
+        run.font.color.rgb = RGBColor(0x1F, 0x49, 0x7D)
+        if superscript:
+            run.font.superscript = True
+        return run
+
+    r_id = paragraph.part.relate_to(url, RT.HYPERLINK, is_external=True)
+    hl = OxmlElement("w:hyperlink")
+    hl.set(qn("r:id"), r_id)
+
+    rPr = OxmlElement("w:rPr")
+    rStyle = OxmlElement("w:rStyle")
+    rStyle.set(qn("w:val"), "Hyperlink")
+    rPr.append(rStyle)
+    if superscript:
+        va = OxmlElement("w:vertAlign")
+        va.set(qn("w:val"), "superscript")
+        rPr.append(va)
+    sz_el = OxmlElement("w:sz")
+    sz_el.set(qn("w:val"), str(size * 2))  # half-points
+    rPr.append(sz_el)
+
+    r_el = OxmlElement("w:r")
+    r_el.append(rPr)
+    t_el = OxmlElement("w:t")
+    t_el.text = display_text
+    r_el.append(t_el)
+    hl.append(r_el)
+    paragraph._p.append(hl)
+    return hl
+
+
+def add_citation(paragraph, ref_numbers, size=8):
+    """
+    Append superscript citation numbers to a paragraph.
+
+    ref_numbers : int or list[int]  — keys into REFERENCES dict
+    Each number becomes a clickable hyperlink (if the ref has a URL).
+
+    Example: add_citation(p, [1, 4])  →  appends  [1,4]  in superscript.
+    """
+    if isinstance(ref_numbers, int):
+        ref_numbers = [ref_numbers]
+
+    def _sup_run(text):
+        r = paragraph.add_run(text)
+        r.font.name = "Calibri"
+        r.font.size = Pt(size)
+        r.font.superscript = True
+        return r
+
+    _sup_run("[")
+    for i, n in enumerate(ref_numbers):
+        if i > 0:
+            _sup_run(",")
+        _, url = REFERENCES.get(n, ("", ""))
+        add_hyperlink_run(paragraph, url, str(n), superscript=True, size=size)
+    _sup_run("]")
 
 
 def add_heading(doc, text, level=1):
@@ -246,25 +352,67 @@ def build_cover(doc):
 
 def build_section1(doc):
     add_heading(doc, "1. What This Simulation Models")
-    text = (
+
+    # Paragraph 1
+    p1 = doc.add_paragraph()
+    r = p1.add_run(
         "This simulation models the mechanical chain of a transhumeral (above-elbow) "
         "body-powered prosthetic arm from shoulder/scapular motion through a Bowden cable "
         "system to elbow flexion and prehensor operation. The primary design use case is "
         "the badminton jump smash, which imposes the highest mechanical demands across the "
-        "target sports (badminton, billiards, shuffleboard, croquet, racquet sports).\n\n"
+        "target sports (badminton, billiards, shuffleboard, croquet, racquet sports). "
+        "Smash joint moments are from Ramasamy et al. (2022)"
+    )
+    r.font.name = "Calibri"; r.font.size = Pt(11)
+    add_citation(p1, 4)
+    r2 = p1.add_run(" and elbow/wrist ROM requirements from Zhang et al. (2016)")
+    r2.font.name = "Calibri"; r2.font.size = Pt(11)
+    add_citation(p1, 7)
+    r2.font.name = "Calibri"  # reset after citation
+    p1.paragraph_format.space_after = Pt(4)
+
+    # Paragraph 2
+    p2 = doc.add_paragraph()
+    r = p2.add_run(
         "The simulation is quasi-static: it computes forces and torques at snapshots of "
         "joint angle configurations, not across time. Dynamic effects (inertia, acceleration) "
-        "during an actual smash stroke are NOT captured. All results should be interpreted "
-        "as design load estimates, not measured experimental values.\n\n"
-        "Key design decisions modeled:\n"
-        "  •  Single Bowden cable system (dual-function: elbow flexion + prehensor)\n"
-        "  •  JAWS VO prehensor (spring-closes, no cable tension needed to maintain grip)\n"
-        "  •  Lift tab lever arm geometry (cable attaches to proximal forearm, not elbow unit)\n"
-        "  •  Toggleable ESAR wrist spring (Hooke's Law: τ = k·θ, E = ½k·θ²)\n"
-        "  •  Toggleable elbow bypass spring (gravity assist)\n"
-        "  •  Optional constant-90° dual-pulley mode"
+        "during an actual smash stroke are NOT captured. Efficiency values validated against "
+        "Ayub et al. (2016)"
     )
-    add_body(doc, text)
+    r.font.name = "Calibri"; r.font.size = Pt(11)
+    add_citation(p2, 1)
+    r2 = p2.add_run(
+        "; maximum user cable force limit from Smit et al. (2018)"
+    )
+    r2.font.name = "Calibri"; r2.font.size = Pt(11)
+    add_citation(p2, 5)
+    r3 = p2.add_run("; excursion benchmarks from NAP (2017)")
+    r3.font.name = "Calibri"; r3.font.size = Pt(11)
+    add_citation(p2, 3)
+    r3.font.name = "Calibri"
+    p2.paragraph_format.space_after = Pt(4)
+
+    # Paragraph 3 — bullet list
+    add_body(doc, "Key design decisions modeled:")
+    bullets = [
+        ("Single Bowden cable system (dual-function: elbow flexion + prehensor). "
+         "Lift tab lever arm from Fryer (1992)", [2]),
+        ("JAWS VO prehensor (spring-closes, no cable tension needed to maintain grip). "
+         "Specs from TRS/Steeper", [6]),
+        ("Toggleable ESAR wrist spring (Hooke's Law: τ = k·θ, E = ½k·θ²). "
+         "Sized using Ramasamy et al. (2022)", [4]),
+        ("Toggleable elbow bypass spring (gravity assist). Reference: Fryer & Michael (1992)", [2]),
+        ("Optional constant-90° dual-pulley mode (team design concept)", []),
+        ("Anthropometric segment lengths from De Leva (1996)", [9]),
+        ("Prosthetic forearm length = biological arm length − 2 cm, per ICRC (2006) guidelines", [11]),
+    ]
+    for text, refs in bullets:
+        pb = doc.add_paragraph(style="List Bullet")
+        rb = pb.add_run(text)
+        rb.font.name = "Calibri"; rb.font.size = Pt(11)
+        if refs:
+            add_citation(pb, refs)
+
     add_page_break(doc)
 
 
@@ -327,10 +475,11 @@ def build_section2(doc):
 def build_section3(doc):
     add_heading(doc, "3. Simulation Plots")
 
+    # Each plot: file, title, caption, source_label, refs (list of ref numbers)
     plots = [
         {
-            "file": "plot1_cable_efficiency.png",
-            "title": "Plot 1 — Cable Transmission Efficiency vs Shoulder Flexion",
+            "file":    "plot1_cable_efficiency.png",
+            "title":   "Plot 1 — Cable Transmission Efficiency vs Shoulder Flexion",
             "caption": (
                 "Shows how much of the user's shoulder effort survives Bowden cable friction "
                 "and reaches the elbow. Higher shoulder flexion straightens the cable path, "
@@ -338,115 +487,147 @@ def build_section3(doc):
                 "2016 — this validates the friction model."
             ),
             "source": "Ayub et al. 2016",
+            "refs":   [1],
         },
         {
-            "file": "plot2_elbow_torque.png",
-            "title": "Plot 2 — Elbow Torque vs Joint Angle",
+            "file":    "plot2_elbow_torque.png",
+            "title":   "Plot 2 — Elbow Torque vs Joint Angle",
             "caption": (
-                "Shows torque at the elbow joint across the full ROM for different lift tab "
-                "distances (cable attachment point locations on the proximal forearm). The "
-                "shaded band is the badminton smash requirement (Ramasamy 2022). Curves must "
-                "stay above the gravity torque line (dashed) for the arm to be operable. "
-                "The constant-90° dual-pulley mode (dashed curves) delivers maximum torque "
-                "at all angles but removes proprioceptive feedback."
+                "Torque at the elbow joint across the full ROM for different lift tab "
+                "distances. The shaded band is the badminton smash requirement (Ramasamy 2022). "
+                "Curves must stay above the gravity torque line (dashed) to be operable. "
+                "Constant-90° dual-pulley mode (dashed curves) maximises torque but removes "
+                "proprioceptive feedback."
             ),
             "source": "Fryer 1992 (lift tab); Ramasamy 2022 (badminton req)",
+            "refs":   [2, 4],
         },
         {
-            "file": "plot3_tension_vs_load.png",
-            "title": "Plot 3 — Required Cable Tension vs Held Load",
+            "file":    "plot3_tension_vs_load.png",
+            "title":   "Plot 3 — Required Cable Tension vs Held Load",
             "caption": (
                 "Shows how much shoulder pull force is needed to hold a load at the prehensor "
                 "at different elbow angles. The arm must stay below the 257 N user capacity "
-                "line (Smit et al. 2018) at all operating conditions. The VO prehensor grip "
-                "force is spring-set and does not appear here — only the elbow-holding "
-                "cable tension is shown."
+                "line (Smit et al. 2018) at all operating conditions."
             ),
             "source": "Smit et al. 2018 (max force)",
+            "refs":   [5],
         },
         {
-            "file": "plot4_wrist_ESAR.png",
-            "title": "Plot 4 — ESAR Wrist Spring",
+            "file":    "plot4_wrist_ESAR.png",
+            "title":   "Plot 4 — ESAR Wrist Spring",
             "caption": (
-                "Shows energy stored and torque generated by the ESAR wrist spring across "
-                "the full wrist ROM. The spring is sized to resist the peak wrist extension "
-                "moment during a badminton smash (20.44 Nm, Ramasamy 2022). Energy stored "
-                "during backswing is returned at impact — same physics as ESAR prosthetic feet."
+                "Energy stored and torque generated by the ESAR wrist spring across the full "
+                "wrist ROM. Spring sized to resist peak wrist extension moment during badminton "
+                "smash (20.44 Nm, Ramasamy 2022). Energy stored in backswing returns at impact."
             ),
             "source": "Ramasamy et al. 2022",
+            "refs":   [4],
         },
         {
-            "file": "plot5_ROM_vs_lift_tab.png",
-            "title": "Plot 5 — Elbow ROM vs Lift Tab Distance",
+            "file":    "plot5_ROM_vs_lift_tab.png",
+            "title":   "Plot 5 — Elbow ROM vs Lift Tab Distance",
             "caption": (
-                "Shows the fundamental design tradeoff: longer lift tab distance gives more "
-                "torque but fewer degrees of flexion per mm of cable excursion. The design "
-                "must meet both the 120° spec target and the 70.6° badminton minimum "
-                "(Zhang et al. 2016) simultaneously."
+                "Fundamental design tradeoff: longer lift tab → more torque but less ROM per mm "
+                "of excursion. Design must meet both the 120° spec target and the 70.6° badminton "
+                "minimum (Zhang et al. 2016) simultaneously."
             ),
             "source": "NAP NBK453290; Zhang et al. 2016",
+            "refs":   [3, 7],
         },
         {
-            "file": "plot6_excursion_budget.png",
-            "title": "Plot 6 — Cable Excursion Budget",
+            "file":    "plot6_excursion_budget.png",
+            "title":   "Plot 6 — Cable Excursion Budget",
             "caption": (
                 "Shows whether the user's shoulder motion can generate enough cable travel "
-                "for both full elbow flexion AND prehensor operation. The green line shows "
-                "maximum available excursion at optimal shoulder posture. If the required "
-                "bars exceed the green line, the design is not operable."
+                "for both full elbow flexion AND prehensor operation. Green line shows "
+                "maximum available excursion at optimal posture. Bars above the green line "
+                "indicate the design is not operable at that configuration."
             ),
             "source": "NAP NBK453290",
+            "refs":   [3],
         },
         {
-            "file": "plot7_spring_toggle.png",
-            "title": "Plot 7 — Elbow Spring Toggle",
+            "file":    "plot7_spring_toggle.png",
+            "title":   "Plot 7 — Elbow Spring Toggle",
             "caption": (
-                "Shows cable tension savings from the elbow bypass spring. The shaded area "
-                "between curves is the tension reduction at each elbow angle. The spring "
-                "assists most near its natural angle (90°) and may resist motion at "
-                "extremes — note this in the annotation."
+                "Cable tension savings from the elbow bypass spring (Fryer & Michael 1992). "
+                "Shaded area is the tension reduction at each elbow angle. Spring assists "
+                "most near its natural angle (90°) and may resist motion at extremes."
             ),
             "source": "Fryer & Michael 1992",
+            "refs":   [2],
         },
         {
-            "file": "plot8_compliant_cable.png",
-            "title": "Plot 8 — Compliant Cable Effect",
+            "file":    "plot8_compliant_cable.png",
+            "title":   "Plot 8 — Compliant Cable Effect",
             "caption": (
-                "Shows position error (grip control loss) as cable stiffness decreases. "
-                "A rigid steel Bowden cable has near-zero error. Elastic/compliant cables "
-                "store energy but lose position precision. This plot informs whether a "
-                "compliant cable design is worth the tradeoff."
+                "Position error (grip control loss) as cable stiffness decreases. A rigid "
+                "steel Bowden cable has near-zero error. Elastic cables store energy but lose "
+                "position precision — informs whether a compliant cable is worth the tradeoff."
             ),
             "source": "Engineering estimate",
+            "refs":   [],
         },
         {
-            "file": "plot9_sport_heatmap.png",
-            "title": "Plot 9 — Sport-Specific Heatmaps",
+            "file":    "plot9_sport_heatmap.png",
+            "title":   "Plot 9 — Sport-Specific Heatmaps",
             "caption": (
-                "Three heatmaps showing required cable tension across shoulder flexion "
-                "angles and lift tab distances, for badminton, billiards, and general ADL. "
-                "Stars mark the minimum-effort configuration for each sport. Badminton "
-                "requires higher shoulder flexion than billiards for optimal operation."
+                "Required cable tension across shoulder flexion angles and lift tab distances "
+                "for badminton, billiards, and general ADL. Stars mark minimum-effort "
+                "configuration per sport. Badminton requires higher shoulder flexion than "
+                "billiards for optimal operation."
             ),
-            "source": "Composite sources",
+            "source": "Composite: Ayub 2016; Ramasamy 2022",
+            "refs":   [1, 4],
         },
         {
-            "file": "plot10_badminton_smash.png",
-            "title": "Plot 10 — Badminton Smash Contact — Torque vs Lift Tab Distance",
+            "file":    "plot10_badminton_smash.png",
+            "title":   "Plot 10 — Badminton Smash Contact — Torque vs Lift Tab Distance",
             "caption": (
-                "The primary design plot. Shows elbow torque delivered at the exact "
-                "moment of racket-shuttlecock contact as a function of lift tab distance. "
-                "The shaded band is the literature requirement (Ramasamy 2022). Read off "
-                "the minimum lift tab distance where the curve crosses into the shaded "
-                "band — that is the minimum viable attachment point for badminton."
+                "Primary design plot. Elbow torque at racket-shuttlecock contact as a function "
+                "of lift tab distance. Shaded band is the literature requirement (Ramasamy 2022). "
+                "Minimum viable lift tab distance is where the curve first enters the shaded band."
             ),
             "source": "Ramasamy et al. 2022; Zhang et al. 2016",
+            "refs":   [4, 7],
         },
     ]
 
     for plot in plots:
         img_path = os.path.join(OUT, plot["file"])
-        add_plot(doc, img_path, plot["title"], plot["caption"], plot["source"])
+
+        # Title
+        p_title = doc.add_paragraph()
+        p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r_t = p_title.add_run(plot["title"])
+        r_t.font.bold = True; r_t.font.name = "Calibri"; r_t.font.size = Pt(12)
+
+        # Image
+        if os.path.exists(img_path):
+            p_img = doc.add_paragraph()
+            p_img.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p_img.add_run().add_picture(img_path, width=Cm(15))
+        else:
+            add_body(doc, f"[Plot not found: {os.path.basename(img_path)}]",
+                     italic=True, color=RGBColor(0xC0, 0x00, 0x00))
+
+        # Caption with inline citations
+        p_cap = doc.add_paragraph()
+        p_cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r_cap = p_cap.add_run(plot["caption"])
+        r_cap.font.italic = True; r_cap.font.name = "Calibri"; r_cap.font.size = Pt(9)
+        if plot["refs"]:
+            add_citation(p_cap, plot["refs"])
+
+        # Source annotation
+        if plot.get("source"):
+            r_src = p_cap.add_run(f"  [Source: {plot['source']}]")
+            r_src.font.italic = True; r_src.font.name = "Calibri"
+            r_src.font.size = Pt(8)
+            r_src.font.color.rgb = RGBColor(0x70, 0x70, 0x70)
+
+        p_cap.paragraph_format.space_after = Pt(10)
         add_page_break(doc)
 
 
@@ -632,62 +813,113 @@ def build_section7(doc):
     add_body(doc,
         "All citations are in APA 7th edition format. "
         "VERIFIED = directly read by simulation author. "
-        "UNVERIFIED = cited via secondary source.",
+        "UNVERIFIED = cited via secondary source. "
+        "DOIs and URLs are clickable hyperlinks.",
         italic=True, size=9)
     doc.add_paragraph()
 
+    # Each entry: (ref_number, body_text_before_url, url, body_text_after_url, status)
+    # body_text_before_url ends just before the DOI/URL; url is the clickable part.
     citations = [
-        ("Ayub, R., Villarreal, D., & Gao, F. (2016). Evaluation of transradial body-powered "
-         "prostheses using a robotic simulator. Prosthetics and Orthotics International, 41(2). "
+        (1,
+         "Ayub, R., Villarreal, D., & Gao, F. (2016). Evaluation of transradial body-powered "
+         "prostheses using a robotic simulator. Prosthetics and Orthotics International, 41(2). ",
          "https://doi.org/10.1177/0309364616650077",
+         "",
          "[VERIFIED]"),
-        ("Fryer, C. M. (1992). Upper-limb prosthetics: Harnessing and controls for body-powered "
+        (2,
+         "Fryer, C. M. (1992). Upper-limb prosthetics: Harnessing and controls for body-powered "
          "devices. In H. K. Bowker & J. W. Michael (Eds.), Atlas of limb prosthetics: Surgical, "
          "prosthetic, and rehabilitation principles (2nd ed., Chapter 6B). American Academy of "
-         "Orthopaedic Surgeons. http://www.oandplibrary.org/alp/chap06-02.asp",
+         "Orthopaedic Surgeons. ",
+         "http://www.oandplibrary.org/alp/chap06-02.asp",
+         "",
          "[VERIFIED]"),
-        ("National Academies of Sciences, Engineering, and Medicine. (2017). "
+        (3,
+         "National Academies of Sciences, Engineering, and Medicine. (2017). "
          "Upper-extremity prostheses. In The promise of assistive technology to enhance activity "
-         "and work participation (Chapter 4). National Academies Press. "
+         "and work participation (Chapter 4). National Academies Press. ",
          "https://www.ncbi.nlm.nih.gov/books/NBK453290/",
+         "",
          "[VERIFIED]"),
-        ("Ramasamy, Y., Sundar, V., Usman, J., Razman, R., Towler, H., & King, M. A. (2022). "
+        (4,
+         "Ramasamy, Y., Sundar, V., Usman, J., Razman, R., Towler, H., & King, M. A. (2022). "
          "Relationships between racket arm joint moments and racket head speed during the badminton "
-         "jump smash performed by elite male Malaysian players. Applied Sciences, 12(2), 880. "
+         "jump smash performed by elite male Malaysian players. Applied Sciences, 12(2), 880. ",
          "https://doi.org/10.3390/app12020880",
+         "",
          "[VERIFIED]"),
-        ("Smit, G., Plettenburg, D. H., & van der Helm, F. C. T. (2018). Fatigue-free operation "
+        (5,
+         "Smit, G., Plettenburg, D. H., & van der Helm, F. C. T. (2018). Fatigue-free operation "
          "of most body-powered prostheses not feasible for majority of users with trans-radial "
-         "deficiency. Journal of Rehabilitation and Assistive Technologies Engineering, 5, 1-10. "
+         "deficiency. Journal of Rehabilitation and Assistive Technologies Engineering, 5, 1-10. ",
          "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5808823/",
+         "",
          "[VERIFIED]"),
-        ("Steeper Group / TRS Prosthetics. (n.d.). TRS prosthetic solutions range: Grip prehensors "
+        (6,
+         "Steeper Group / TRS Prosthetics. (n.d.). TRS prosthetic solutions range: Grip prehensors "
          "ordering information [Product specification document]. Steeper Group. Retrieved May 2026. "
-         "[Physical file: TRS-Grip-Prehensors-Ordering-Information_1.pdf]",
+         "[Physical file: TRS-Grip-Prehensors-Ordering-Information_1.pdf — no public URL]",
+         "",
+         "",
          "[VERIFIED — physical document]"),
-        ("Waddell, D. B., & Gowitzke, B. A. (2000). Biomechanical principles applied to badminton "
+        (None,
+         "Waddell, D. B., & Gowitzke, B. A. (2000). Biomechanical principles applied to badminton "
          "power strokes. In Proceedings of XVIII International Symposium on Biomechanics in Sports. "
-         "Hong Kong. [Conference proceedings]",
+         "Hong Kong. [Conference proceedings — no DOI]",
+         "",
+         "",
          "[UNVERIFIED — cited via secondary source]"),
-        ("Zhang, Z., Li, S., Wan, B., Visentin, P., Jiang, Q., Dyck, M., Li, H., & Shan, G. (2016). "
+        (7,
+         "Zhang, Z., Li, S., Wan, B., Visentin, P., Jiang, Q., Dyck, M., Li, H., & Shan, G. (2016). "
          "The influence of X-factor (trunk rotation) and experience on the quality of the badminton "
-         "forehand smash. Journal of Human Kinetics, 53, 9-22. "
+         "forehand smash. Journal of Human Kinetics, 53, 9-22. ",
          "https://doi.org/10.1515/hukin-2016-0006",
+         "",
+         "[VERIFIED]"),
+        (9,
+         "De Leva, P. (1996). Adjustments to Zatsiorsky-Seluyanov's segment inertia parameters. "
+         "Journal of Biomechanics, 29(9), 1223-1230. ",
+         "https://doi.org/10.1016/0021-9290(96)00011-2",
+         "",
+         "[VERIFIED]"),
+        (11,
+         "International Committee of the Red Cross, Physical Rehabilitation Programme. (2006). "
+         "Trans-humeral prosthesis: Manufacturing guidelines. ICRC. ",
+         "https://www.icrc.org/sites/default/files/external/doc/en/assets/files/other/eng-trans-humeral.pdf",
+         " — Direct quote (Assembly section, p.8): \"The length of the forearm, including the hook, "
+         "should be 1 to 2 cm shorter than the sound side.\"",
          "[VERIFIED]"),
     ]
 
-    for i, (cit, status) in enumerate(citations, 1):
+    for seq, (ref_num, before, url, after, status) in enumerate(citations, 1):
         p = doc.add_paragraph()
-        p.paragraph_format.left_indent  = Cm(0.5)
-        p.paragraph_format.space_after  = Pt(6)
-        r_num = p.add_run(f"{i}. ")
+        p.paragraph_format.left_indent = Cm(0.5)
+        p.paragraph_format.space_after = Pt(6)
+
+        # Number (bold)
+        r_num = p.add_run(f"{seq}. ")
         r_num.font.bold = True
         r_num.font.name = "Calibri"
         r_num.font.size = Pt(10)
-        r_cit = p.add_run(cit + " ")
-        r_cit.font.name = "Calibri"
-        r_cit.font.size = Pt(10)
-        r_status = p.add_run(status)
+
+        # Body text before URL
+        r_before = p.add_run(before)
+        r_before.font.name = "Calibri"
+        r_before.font.size = Pt(10)
+
+        # Clickable URL (if present)
+        if url:
+            add_hyperlink_run(p, url, url, size=10)
+
+        # Body text after URL (rare)
+        if after:
+            r_after = p.add_run(after)
+            r_after.font.name = "Calibri"
+            r_after.font.size = Pt(10)
+
+        # Status badge
+        r_status = p.add_run("  " + status)
         r_status.font.name   = "Calibri"
         r_status.font.size   = Pt(9)
         r_status.font.italic = True
@@ -729,6 +961,6 @@ if __name__ == "__main__":
     print("  Section 7: Bibliography...")
     build_section7(doc)
 
-    out_path = os.path.join(OUT, "prosthetic_arm_report.docx")
-    doc.save(out_path)
-    print(f"\nReport saved to ./output/prosthetic_arm_report.docx")
+    out_path = save_report_docx(doc, OUT, "prosthetic_arm_report.docx")
+    rel = os.path.relpath(out_path, BASE)
+    print(f"\nReport saved to {rel}")
