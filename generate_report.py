@@ -367,6 +367,9 @@ def build_cover(doc):
 
 
 def build_section1(doc):
+    sys.path.insert(0, BASE)
+    from config import CONFIG
+
     add_heading(doc, "1. What This Simulation Models")
 
     # Paragraph 1
@@ -410,6 +413,8 @@ def build_section1(doc):
 
     # Paragraph 3 — bullet list
     add_body(doc, "Key design decisions modeled:")
+    icrc_mm = float(CONFIG["ICRC_length_reduction_mm"])
+    icrc_cm = icrc_mm / 10.0
     bullets = [
         ("Single Bowden cable system (dual-function: elbow flexion + prehensor). "
          "Lift tab lever arm from Fryer (1992)", [2]),
@@ -420,7 +425,8 @@ def build_section1(doc):
         ("Toggleable elbow bypass spring (gravity assist). Reference: Fryer & Michael (1992)", [2]),
         ("Optional constant-90° dual-pulley mode (team design concept)", []),
         ("Anthropometric segment lengths from De Leva (1996)", [9]),
-        ("Prosthetic forearm length = biological arm length − 2 cm, per ICRC (2006) guidelines", [11]),
+        (f"Prosthetic EJC-to-tip length = (sound-side forearm + hand) − ICRC reduction "
+         f"({icrc_mm:g} mm ≈ {icrc_cm:g} cm), per ICRC (2006) guidelines", [11]),
     ]
     for text, refs in bullets:
         pb = doc.add_paragraph(style="List Bullet")
@@ -428,6 +434,28 @@ def build_section1(doc):
         rb.font.name = "Calibri"; rb.font.size = Pt(11)
         if refs:
             add_citation(pb, refs)
+
+    add_heading(doc, "Key inputs (current config.py)", level=2)
+    add_body(
+        doc,
+        "Values below are read from the live CONFIG used for this report (including any "
+        "derived geometry). Re-run sim.py / optimize.py after editing config.py.",
+        italic=True,
+        size=9,
+    )
+    _geom_rows = [
+        ["sound_side_forearm_mm + sound_side_hand_mm (sound EJC→tip)",
+         f"{CONFIG['sound_side_forearm_mm'] + CONFIG['sound_side_hand_mm']:.1f}", "mm"],
+        ["ICRC_length_reduction_mm", f"{CONFIG['ICRC_length_reduction_mm']:.1f}", "mm"],
+        ["prosthetic_total_length_mm (EJC→TD tip)", f"{CONFIG['prosthetic_total_length_mm']:.1f}", "mm"],
+        ["prosthetic_forearm_tube_mm (EJC→wrist)", f"{CONFIG['prosthetic_forearm_tube_mm']:.1f}", "mm"],
+        ["TD_length_mm", f"{CONFIG['TD_length_mm']:.1f}", "mm"],
+        ["prosthetic_COM_from_elbow_mm", f"{CONFIG['prosthetic_COM_from_elbow_mm']:.1f}", "mm"],
+        ["prosthetic_forearm_mass_kg", f"{CONFIG['prosthetic_forearm_mass_kg']:.2f}", "kg"],
+        ["lift_tab_distance_mm", f"{CONFIG['lift_tab_distance_mm']:.1f}", "mm"],
+        ["user_body_mass_kg", f"{CONFIG['user_body_mass_kg']:.1f}", "kg"],
+    ]
+    make_table(doc, ["Quantity", "Value", "Units"], _geom_rows)
 
     add_page_break(doc)
 
@@ -481,15 +509,48 @@ def build_section2(doc):
                     run.font.color.rgb = RGBColor(0xBF, 0x86, 0x00)
 
     doc.add_paragraph()
-    add_body(doc,
-        "4 WARN results indicate parameters that could not be verified against primary "
-        "literature sources. These are flagged in config.py and listed in Section 6 (Appendix).",
-        italic=True)
+    n_warn = sum(1 for r in results if r["status"] == "WARN")
+    n_fail = sum(1 for r in results if r["status"] == "FAIL")
+    if n_warn:
+        add_body(
+            doc,
+            f"{n_warn} WARN result(s) flag items that could not be verified against primary "
+            "literature sources. See config.py comments and Section 6 (Appendix).",
+            italic=True,
+        )
+    if n_fail:
+        add_body(
+            doc,
+            f"{n_fail} FAIL result(s): review the table above before trusting downstream outputs.",
+            italic=True,
+            color=RGBColor(0xC0, 0x00, 0x00),
+        )
     add_page_break(doc)
 
 
 def build_section3(doc):
+    sys.path.insert(0, BASE)
+    from config import CONFIG
+    c = CONFIG
+
     add_heading(doc, "3. Simulation Plots")
+    add_body(
+        doc,
+        "Figure PNGs are whatever was last written by sim.py to ./output/. Captions and "
+        "Section 1.1 use the current config.py. Re-run sim.py after changing parameters so "
+        "curves match the text.",
+        italic=True,
+        size=9,
+    )
+
+    eff_gain_pct = float(c["validation_efficiency_gain_15_to_60_deg"]) * 100.0
+    max_user_n = float(c["validation_max_user_cable_force_N"])
+    wrist_ext_nm = float(c["badminton_wrist_extension_moment_Nm"])
+    elbow_rom_max = float(c["elbow_ROM_deg_max"])
+    badminton_elbow_rom = float(c["badminton_elbow_ROM_required_deg"])
+    bm_elbow_m = float(c["badminton_elbow_flexion_moment_Nm"])
+    bm_elbow_sd = float(c["badminton_elbow_moment_SD_Nm"])
+    spring_nat_deg = float(c["elbow_spring_natural_angle_deg"])
 
     # Each plot: file, title, caption, source_label, refs (list of ref numbers)
     plots = [
@@ -499,8 +560,9 @@ def build_section3(doc):
             "caption": (
                 "Shows how much of the user's shoulder effort survives Bowden cable friction "
                 "and reaches the elbow. Higher shoulder flexion straightens the cable path, "
-                "reducing friction losses. The ~60% gain from 15° to 60° matches Ayub et al. "
-                "2016 — this validates the friction model."
+                f"reducing friction losses. Ayub et al. (2016) report ~{eff_gain_pct:.0f}% gain "
+                "in grip efficiency from 15° to 60° (stored in config as the validation target); "
+                "Section 2 notes how the quasi-static model maps onto that benchmark."
             ),
             "source": "Ayub et al. 2016",
             "refs":   [1],
@@ -510,7 +572,8 @@ def build_section3(doc):
             "title":   "Plot 2 — Elbow Torque vs Joint Angle",
             "caption": (
                 "Torque at the elbow joint across the full ROM for different lift tab "
-                "distances. The shaded band is the badminton smash requirement (Ramasamy 2022). "
+                "distances. The shaded band is the badminton elbow-flexion moment from config "
+                f"({bm_elbow_m:.2f} ± {bm_elbow_sd:.2f} Nm, Ramasamy 2022). "
                 "Curves must stay above the gravity torque line (dashed) to be operable. "
                 "Constant-90° dual-pulley mode (dashed curves) maximises torque but removes "
                 "proprioceptive feedback."
@@ -523,8 +586,8 @@ def build_section3(doc):
             "title":   "Plot 3 — Required Cable Tension vs Held Load",
             "caption": (
                 "Shows how much shoulder pull force is needed to hold a load at the prehensor "
-                "at different elbow angles. The arm must stay below the 257 N user capacity "
-                "line (Smit et al. 2018) at all operating conditions."
+                f"at different elbow angles. The arm must stay below the {max_user_n:.0f} N user "
+                "capacity line (Smit et al. 2018; value in config) at all operating conditions."
             ),
             "source": "Smit et al. 2018 (max force)",
             "refs":   [5],
@@ -535,7 +598,8 @@ def build_section3(doc):
             "caption": (
                 "Energy stored and torque generated by the ESAR wrist spring across the full "
                 "wrist ROM. Spring sized to resist peak wrist extension moment during badminton "
-                "smash (20.44 Nm, Ramasamy 2022). Energy stored in backswing returns at impact."
+                f"smash ({wrist_ext_nm:.2f} Nm from Ramasamy 2022, as entered in config). "
+                "Energy stored in backswing returns at impact."
             ),
             "source": "Ramasamy et al. 2022",
             "refs":   [4],
@@ -545,8 +609,9 @@ def build_section3(doc):
             "title":   "Plot 5 — Elbow ROM vs Lift Tab Distance",
             "caption": (
                 "Fundamental design tradeoff: longer lift tab → more torque but less ROM per mm "
-                "of excursion. Design must meet both the 120° spec target and the 70.6° badminton "
-                "minimum (Zhang et al. 2016) simultaneously."
+                f"of excursion. Design must meet both the {elbow_rom_max:.0f}° modeled elbow ROM "
+                f"ceiling and the {badminton_elbow_rom:.1f}° badminton minimum (Zhang et al. 2016) "
+                "simultaneously."
             ),
             "source": "NAP NBK453290; Zhang et al. 2016",
             "refs":   [3, 7],
@@ -569,7 +634,7 @@ def build_section3(doc):
             "caption": (
                 "Cable tension savings from the elbow bypass spring (Fryer & Michael 1992). "
                 "Shaded area is the tension reduction at each elbow angle. Spring assists "
-                "most near its natural angle (90°) and may resist motion at extremes."
+                f"most near its natural angle ({spring_nat_deg:.0f}°) and may resist motion at extremes."
             ),
             "source": "Fryer & Michael 1992",
             "refs":   [2],
@@ -667,15 +732,35 @@ def build_section4(doc):
 
     add_body(doc, f"Best cable mode: {best_mode}   |   Composite score: {best_score:.4f}")
 
-    # Default values from config
+    # Default values from live CONFIG (must match config.py when report is built)
     sys.path.insert(0, BASE)
     from config import CONFIG
     param_meta = {
-        "lift_tab_distance_mm":              ("31.0",   "mm",      "Fryer 1992"),
-        "wrist_spring_stiffness_Nm_per_rad": ("13.0",   "Nm/rad",  "Ramasamy 2022 (sized)"),
-        "elbow_spring_stiffness_Nm_per_rad": ("5.0",    "Nm/rad",  "ESTIMATE"),
-        "harness_attachment_y_mm":           ("150.0",  "mm",      "Anthropometric estimate"),
-        "shoulder_to_cable_moment_arm_mm":   ("100.0",  "mm",      "Fryer 1992"),
+        "lift_tab_distance_mm": (
+            f"{CONFIG['lift_tab_distance_mm']:.1f}",
+            "mm",
+            "Fryer 1992",
+        ),
+        "wrist_spring_stiffness_Nm_per_rad": (
+            f"{CONFIG['wrist_spring_stiffness_Nm_per_rad']:.1f}",
+            "Nm/rad",
+            "Ramasamy 2022 (sized)",
+        ),
+        "elbow_spring_stiffness_Nm_per_rad": (
+            f"{CONFIG['elbow_spring_stiffness_Nm_per_rad']:.1f}",
+            "Nm/rad",
+            "ESTIMATE",
+        ),
+        "harness_attachment_y_mm": (
+            f"{CONFIG['harness_attachment_y_mm']:.1f}",
+            "mm",
+            "Anthropometric estimate",
+        ),
+        "shoulder_to_cable_moment_arm_mm": (
+            f"{CONFIG['shoulder_to_cable_moment_arm_mm']:.1f}",
+            "mm",
+            "Geometric estimate",
+        ),
     }
 
     headers = ["Parameter", "Default Value", "Optimized Value", "Units", "Source"]
@@ -687,12 +772,24 @@ def build_section4(doc):
 
     doc.add_paragraph()
     add_body(doc, "Composite score components:")
+    bm_elbow_nm = float(CONFIG["badminton_elbow_flexion_moment_Nm"])
+    badminton_rom = float(CONFIG["badminton_elbow_ROM_required_deg"])
+    max_user_n = float(CONFIG["validation_max_user_cable_force_N"])
     components = [
-        ("Elbow torque ratio (w=0.30)", "Torque delivered / badminton target torque (28.31 Nm)"),
+        (
+            "Elbow torque ratio (w=0.30)",
+            f"Torque delivered / badminton target torque ({bm_elbow_nm:.2f} Nm from config)",
+        ),
         ("Wrist energy ratio (w=0.30)", "ESAR spring energy / target wrist energy"),
         ("Grip efficiency (w=0.20)",    "Prehensor grip force / cable input force"),
-        ("ROM coverage (w=0.10)",       "Elbow ROM / required ROM (70.6°)"),
-        ("Tension penalty (w=0.10)",    "SUBTRACTED: cable tension / max user capacity (257 N)"),
+        (
+            "ROM coverage (w=0.10)",
+            f"Elbow ROM / required ROM ({badminton_rom:.1f}° from config)",
+        ),
+        (
+            "Tension penalty (w=0.10)",
+            f"SUBTRACTED: cable tension / max user capacity ({max_user_n:.0f} N from config)",
+        ),
     ]
     for comp, desc in components:
         p = doc.add_paragraph(style="List Bullet")
@@ -784,11 +881,15 @@ def build_section5(doc):
 
 
 def build_section6(doc):
+    sys.path.insert(0, BASE)
+    from config import CONFIG
+
     add_heading(doc, "6. Appendix — Unverified Parameters & Flags")
     add_body(doc,
         "The following parameters require verification before the simulation "
         "results should be used for clinical or engineering decisions.")
 
+    td_mass_g = float(CONFIG["TD_mass_kg"]) * 1000.0
     headers = ["Parameter", "Issue", "What to Do"]
     rows = [
         ["spec_force_transfer_pct_BW",
@@ -810,7 +911,7 @@ def build_section6(doc):
          "Value attributed via Ayub 2016, who cite LeBlanc 1990 — not read directly",
          "Verify LeBlanc 1990 source; check if value applies to Bowden cable type"],
         ["prosthetic_forearm_mass_kg (shell + wrist)",
-         "JAWS prehensor mass verified (440 g, TRS spec sheet). Forearm shell "
+         f"JAWS prehensor mass in config ({td_mass_g:.0f} g from TRS spec sheet). Forearm shell "
          "and wrist unit masses are estimates",
          "Weigh physical components or obtain CAD mass properties from manufacturer"],
         ["harness_attachment_y_mm",
