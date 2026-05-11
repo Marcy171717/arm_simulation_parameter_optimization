@@ -32,6 +32,10 @@ REFERENCES = {
     11: ("ICRC (2006)",         "https://www.icrc.org/sites/default/files/external/doc/en/assets/files/other/eng-trans-humeral.pdf"),
 }
 
+GITHUB_REPO_URL = (
+    "https://github.com/AnnaLaPella/arm_simulation_parameter_optimization"
+)
+
 # ── paths ──────────────────────────────────────────────────────────────
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT  = os.path.join(BASE, "output")
@@ -318,6 +322,18 @@ def build_cover(doc):
     r4 = p4.add_run(f"Date: {date.today().strftime('%B %d, %Y')}")
     r4.font.name = "Calibri"
     r4.font.size = Pt(11)
+
+    doc.add_paragraph()
+
+    p_gh = doc.add_paragraph()
+    p_gh.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    add_hyperlink_run(
+        p_gh,
+        GITHUB_REPO_URL,
+        "Source code on GitHub",
+        superscript=False,
+        size=11,
+    )
 
     doc.add_paragraph()
 
