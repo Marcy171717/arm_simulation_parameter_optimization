@@ -12,8 +12,13 @@ CONFIG = {
     # ==========================================================
     # ANTHROPOMETRY
     # ==========================================================
+    "override_prosthetic_forearm_tube_mm": None,
+    # Optional manual override for prosthetic forearm tube length.
+    # Default None = use derived value from anthropometry and TD geometry.
+    # Set to a float (mm) to force a custom tube length, e.g. 320.0.
+    # Units: mm (or None)
 
-    "upper_arm_length_mm": 281.7,                # DEFAULT: 281.7
+    "upper_arm_length_mm": 242.1,                # DEFAULT: 242.1
     # Length of humerus (residual limb reference).
     # [Ref#9: De Leva 1996 | DOI: https://pubmed.ncbi.nlm.nih.gov/8872282/ -- VERIFIED]
     # Units: mm
@@ -44,22 +49,22 @@ CONFIG = {
     # This increases the gravity torque the cable must overcome to hold the
     # forearm horizontal. The sim reflects this in calc_gravity_torque_elbow().
     # Units: kg
+    # Anna Verified
 
     # --- Sound side anthropometry (De Leva 1996, adult males) ---
 
-    "sound_side_forearm_mm": 268.9,             # DEFAULT: 268.9
+    "sound_side_forearm_mm": 222.5,             # DEFAULT: 222.5
     # Adult male biological forearm length, elbow joint center (EJC) to wrist joint center (WJC).
-    # [Ref#9: De Leva 1996, Table 4, Males, Forearm row
-    #  DOI: https://doi.org/10.1016/0021-9290(96)00011-2 -- VERIFIED]
+    # [Ref#9: De Leva 1996, Table 4, Males, Forearm row | DOI: https://pubmed.ncbi.nlm.nih.gov/8872282/ -- VERIFIED]
     # Units: mm
     # Anna Verified
 
 
-    "sound_side_hand_mm": 187.9,
+    "sound_side_hand_mm": 152.5,             # DEFAULT: 152.5
     # Adult male hand length, WJC to DAC3 (tip of middle finger).
-    # [Ref#9: De Leva 1996, Table 4, Males, Hand row
-    #  DOI: https://doi.org/10.1016/0021-9290(96)00011-2 -- VERIFIED]
+    # [Ref#9: De Leva 1996, Table 4, Males, Hand row | DOI: https://pubmed.ncbi.nlm.nih.gov/8872282/ -- VERIFIED]
     # Units: mm
+    # Anna Verified
 
 
     "ICRC_length_reduction_mm": 20.0,
@@ -70,22 +75,19 @@ CONFIG = {
     #  Direct quote: "The length of the forearm, including the hook, should be
     #  1 to 2 cm shorter than the sound side." -- VERIFIED]
     # Units: mm
+    # Anna Verified
 
-    "override_prosthetic_forearm_tube_mm": None,
-    # Optional manual override for prosthetic forearm tube length.
-    # Default None = use derived value from anthropometry and TD geometry.
-    # Set to a float (mm) to force a custom tube length, e.g. 320.0.
-    # Units: mm (or None)
+
 
     # ==========================================================
     # CABLE SYSTEM
     # ==========================================================
 
     "cable_friction_coeff": 0.1,               # DEFAULT: 0.1
-    # ANNA VERIFIED
     # Bowden cable friction coefficient (steel-on-steel, lubricated).
     # Governs capstan equation: T_out = T_in * exp(-mu * theta_wrap).
     # [Ref#2: RoyMech 2026 | https://www.roymech.co.uk/Useful_Tables/Tribology/co_of_frict.htm --(cites Beardmore 2000)]    # Units: dimensionless
+    # Anna Verified
 
     "cable_stiffness_N_per_mm": None,          # DEFAULT: None  (None = rigid steel cable)
     # Spring stiffness of cable itself.  None = rigid (standard steel Bowden cable).
@@ -93,26 +95,30 @@ CONFIG = {
     # [ESTIMATE: toggle parameter, no primary citation -- FLAG]
     # Units: N/mm (if set)
 
-    "harness_attachment_x_mm": 0.0,            # DEFAULT: 0.0
+    "harness_attachment_x_mm": 0.0,            # DEFAULT: 0.0 # PROLLY WRONG
     # Horizontal offset of cable attachment from GH joint center.
     # Positive = anterior.  Default: 0 (simplification).
+    # "Lateral Position: The ring is placed toward the sound side (the non-amputated side) to reduce the "wrap angle" of the cable."
+    # [Ref#1: Ayub 2016 | DOI: https://orbiscascade-washington.primo.exlibrisgroup.com/discovery/fulldisplay?docid=cdi_pubmed_primary_27469105&context=PC&vid=01ALLIANCE_UW:UW&lang=en&search_scope=UW_EVERYTHING&adaptor=Primo%20Central&tab=UW_default&query=any,contains,Evaluation%20of%20transradial%20body-powered%20prostheses%20using%20a%20robotic%20simulator -- VERIFIED, Figure 5]
     # Units: mm
 
     "harness_attachment_y_mm": 150.0,          # DEFAULT: 150.0
-    # Vertical offset of cable attachment above GH joint center.
-    # Approximate C7-to-GH distance.
-    # [ESTIMATE: anatomical estimate -- FLAG: needs anthropometric verification]
-    # Units: mm
+    # Vertical offset of cable attachment point above glenohumeral (GH) joint center.
+    # GH joint = shoulder ball-and-socket joint center.
+    # Literature indicates "should be distance from C7 to GH joint center". This is an APPROXIMATION of that distance from C7 to GH joint center.
+    # [Ref#1: Ayub 2016 | DOI: https://orbiscascade-washington.primo.exlibrisgroup.com/discovery/fulldisplay?docid=cdi_pubmed_primary_27469105&context=PC&vid=01ALLIANCE_UW:UW&lang=en&search_scope=UW_EVERYTHING&adaptor=Primo%20Central&tab=UW_default&query=any,contains,Evaluation%20of%20transradial%20body-powered%20prostheses%20using%20a%20robotic%20simulator -- VERIFIED, Figure 5]    # Units: mm
+    # Anna Verified
 
     "ring_position_efficiency_factor": 0.92,   # DEFAULT: 0.92
     # Efficiency multiplier from harness ring placement (southwest = optimal).
-    # [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- VERIFIED, Figure 5]
+    # [Ref#1: Ayub 2016 | DOI: https://orbiscascade-washington.primo.exlibrisgroup.com/discovery/fulldisplay?docid=cdi_pubmed_primary_27469105&context=PC&vid=01ALLIANCE_UW:UW&lang=en&search_scope=UW_EVERYTHING&adaptor=Primo%20Central&tab=UW_default&query=any,contains,Evaluation%20of%20transradial%20body-powered%20prostheses%20using%20a%20robotic%20simulator -- VERIFIED, Figure 5]
     # Units: dimensionless
 
     # ==========================================================
     # SHOULDER / HARNESS INPUT
     # ==========================================================
-
+    # I PLAN TO OPEN SIM TO GET BETTER AND MORE CONSISTENT VALUES THROUGHOUT THIS CODE
+    
     "shoulder_flexion_deg": 30.0,              # DEFAULT: 30.0
     # Shoulder flexion angle from neutral (forward arm raise). Primary control motion.
     # [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- swept 0–60 deg]  Units: degrees
@@ -319,10 +325,12 @@ CONFIG = {
     "badminton_shoulder_moment_SD_Nm": 11.7,  # DEFAULT: 11.70
 
     "badminton_elbow_flexion_moment_Nm": 28.31,  # DEFAULT: 28.31
-    # Peak elbow flexion moment during jump smash.
+    # Peak elbow flexion moment during jump smash - Note this value came from a study of ELITE atheletes
     # [Ref#4: Ramasamy et al. 2022 | DOI: https://doi.org/10.3390/app12020880 -- VERIFIED, Table 1]  Units: Nm
+    # Anna Verified
 
     "badminton_elbow_moment_SD_Nm": 14.44,     # DEFAULT: 14.44
+    # Anna Varified
 
     "badminton_wrist_extension_moment_Nm": 20.44,  # DEFAULT: 20.44
     # Peak wrist extension moment during jump smash. Sizes ESAR wrist spring.
@@ -435,20 +443,53 @@ CONFIG["prosthetic_COM_from_elbow_mm"] = (
 #         = 262.9 mm
 # Units: mm
 
-# --- Sanity check (printed on import if run directly, silent otherwise) ---
-if CONFIG["override_prosthetic_forearm_tube_mm"] is None:
-    _expected_total = 436.8
-    _expected_tube  = 309.8
-    _expected_COM   = 262.9
-    _tol = 0.5  # mm tolerance for floating point
+# --- Self-consistency checks (parameter-agnostic) ---
+# Do not compare to fixed literature numbers — users may change anthropometry.
+# These asserts only verify formulas and basic physical plausibility.
+_tol_mm = 1e-6
+_total_from_sources = (
+    CONFIG["sound_side_forearm_mm"]
+    + CONFIG["sound_side_hand_mm"]
+    - CONFIG["ICRC_length_reduction_mm"]
+)
+assert abs(CONFIG["prosthetic_total_length_mm"] - _total_from_sources) < _tol_mm, (
+    "prosthetic_total_length_mm must equal "
+    "sound_side_forearm_mm + sound_side_hand_mm - ICRC_length_reduction_mm"
+)
+assert CONFIG["prosthetic_total_length_mm"] > 0, "prosthetic_total_length_mm must be positive"
+assert CONFIG["TD_length_mm"] > 0, "TD_length_mm must be positive"
 
-    assert abs(CONFIG["prosthetic_total_length_mm"] - _expected_total) < _tol, \
-        f"prosthetic_total_length_mm = {CONFIG['prosthetic_total_length_mm']:.1f}, expected {_expected_total}"
-    assert abs(CONFIG["prosthetic_forearm_tube_mm"] - _expected_tube) < _tol, \
-        f"prosthetic_forearm_tube_mm = {CONFIG['prosthetic_forearm_tube_mm']:.1f}, expected {_expected_tube}"
-    assert abs(CONFIG["prosthetic_COM_from_elbow_mm"] - _expected_COM) < _tol, \
-        f"prosthetic_COM_from_elbow_mm = {CONFIG['prosthetic_COM_from_elbow_mm']:.1f}, expected {_expected_COM}"
-    # If any assert fails, the numbers are wrong -- check source parameters.
+if CONFIG["override_prosthetic_forearm_tube_mm"] is None:
+    _tube_from_geometry = (
+        CONFIG["prosthetic_total_length_mm"] - CONFIG["TD_length_mm"]
+    )
+    assert _tube_from_geometry > 0, (
+        "prosthetic_total_length_mm must be greater than TD_length_mm "
+        "so the derived forearm tube length is positive (or set override_prosthetic_forearm_tube_mm)"
+    )
+    assert abs(CONFIG["prosthetic_forearm_tube_mm"] - _tube_from_geometry) < _tol_mm, (
+        "prosthetic_forearm_tube_mm must equal prosthetic_total_length_mm - TD_length_mm "
+        "(when override_prosthetic_forearm_tube_mm is None)"
+    )
+else:
+    assert CONFIG["prosthetic_forearm_tube_mm"] > 0, (
+        "override_prosthetic_forearm_tube_mm must be a positive length (mm)"
+    )
+
+assert CONFIG["prosthetic_forearm_mass_kg"] > 0, "prosthetic_forearm_mass_kg must be positive"
+assert CONFIG["TD_mass_kg"] > 0, "TD_mass_kg must be positive"
+assert CONFIG["TD_mass_kg"] < CONFIG["prosthetic_forearm_mass_kg"], (
+    "TD_mass_kg must be less than prosthetic_forearm_mass_kg for two-segment COM model"
+)
+
+_COM_recheck = (
+    (_m_shell * _L_shell_com + CONFIG["TD_mass_kg"] * _L_JAWS_com)
+    / CONFIG["prosthetic_forearm_mass_kg"]
+)
+assert abs(CONFIG["prosthetic_COM_from_elbow_mm"] - _COM_recheck) < _tol_mm, (
+    "prosthetic_COM_from_elbow_mm does not match two-segment COM formula"
+)
+assert CONFIG["prosthetic_COM_from_elbow_mm"] > 0, "prosthetic_COM_from_elbow_mm must be positive"
 
 
 if __name__ == "__main__":
