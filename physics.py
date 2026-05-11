@@ -83,9 +83,8 @@ def calc_cable_friction_loss(T_input_N, wrap_angle_rad, mu):
         At μ=0.1 and θ=π (180° bend):
         T_out = T_in × exp(−0.314) ≈ 0.73 × T_in  → 27 % lost.
 
-    [DERIVED: standard capstan/belt-friction equation; inputs from SOURCE below]
-    [SOURCE: LeBlanc 1990 via Ayub et al. 2016, DOI:10.1177/0309364616650077 -- UNVERIFIED SNIPPET,
-             needs primary source (Ayub cites LeBlanc but LeBlanc 1990 not read directly)]
+    [DERIVED: capstan/belt-friction equation; inputs from Ref#1 below]
+    [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- UNVERIFIED SNIPPET (cites LeBlanc 1990; LeBlanc 1990 not read directly)]
 
     Parameters
     ----------
@@ -207,48 +206,52 @@ def calc_elbow_torque(cable_tension_N, lift_tab_distance_mm,
 # GRAVITY TORQUE AT ELBOW
 # ==============================================================
 
-def calc_gravity_torque_elbow(forearm_mass_kg, forearm_length_mm,
-                               elbow_angle_deg):
+def calc_gravity_torque_elbow(forearm_mass_kg, com_from_elbow_mm, elbow_angle_deg):
     """
     Torque from gravity trying to extend the elbow.
 
     Physical picture:
-        Hold your forearm out horizontally (elbow at 0° flexion).
-        Gravity pulls the forearm's center of mass downward.
-        This creates a torque about the elbow that tries to
-        straighten (extend) the arm.
+        Gravity pulls the forearm assembly's center of mass (COM) downward.
+        This creates a torque about the elbow joint that tries to
+        extend (straighten) the arm.
 
-        The center of mass of a uniform forearm is at L/2 from
-        the elbow.  The gravitational moment arm is the horizontal
-        distance from the elbow to the center of mass.
+        The lever arm for this torque is the HORIZONTAL distance from
+        the elbow joint center to the system COM.
+        As the elbow flexes, this horizontal distance = L_com × cos(θ).
 
-    Derivation (step by step):
-        1.  Force = m × g                    (weight of forearm, downward)
-        2.  Moment arm = (L/2) × cos(θ)      (horizontal projection)
-            - At θ=0° (horizontal):  cos(0)=1  → maximum moment arm
-            - At θ=90° (vertical):   cos(90)=0 → zero moment arm
-        3.  τ_gravity = m × g × (L/2) × cos(θ)
+    Derivation:
+        1.  Weight = m × g  (downward force at COM)
+        2.  Horizontal lever arm = L_com × cos(θ_elbow)
+            - At θ=0° (forearm horizontal): cos(0)=1  → max lever arm
+            - At θ=90° (forearm vertical):  cos(90)=0 → zero lever arm
+        3.  τ_gravity = m × g × L_com × cos(θ)
 
-    Does this make physical sense?
-        At 0° (arm horizontal): τ = 0.89 × 9.81 × 0.23 = ~2.0 Nm  ✓
-        At 90° (arm vertical):  τ = 0  ✓  (gravity pulls along bone axis)
+    NOTE: com_from_elbow_mm is the distance from elbow to the CENTER OF
+    MASS of the full assembly (forearm shell + JAWS prehensor), computed
+    via the two-segment COM formula. Use CONFIG["prosthetic_COM_from_elbow_mm"].
+    This replaces the old approximation of forearm_length_mm / 2.
+
+    # Sanity check at theta=0 (forearm horizontal, worst case):
+    #   tau = 0.89 * 9.81 * 0.2629 * cos(0) = 2.30 Nm
+    #   (previously wrong: used L/2 = 0.230m giving 2.01 Nm)
 
     Parameters
     ----------
-    forearm_mass_kg : float         Mass of prosthetic forearm (kg)
-    forearm_length_mm : float       Length of forearm (mm)
-    elbow_angle_deg : float/ndarray Elbow flexion angle (degrees, 0=horizontal)
+    forearm_mass_kg   : float           Total mass of prosthetic assembly (kg)
+    com_from_elbow_mm : float           Distance from elbow to system COM (mm)
+    elbow_angle_deg   : float/ndarray   Elbow flexion angle (degrees, 0=horizontal)
 
     Returns
     -------
     float or ndarray : gravity torque in Nm (positive = resisting flexion)
     """
-    g = 9.81  # m/s², gravitational acceleration
-    L_m = forearm_length_mm / 1000.0  # mm → m
+    g = 9.81
+    L_com_m = com_from_elbow_mm / 1000.0
     theta = np.radians(elbow_angle_deg)
-
-    tau_grav = forearm_mass_kg * g * (L_m / 2.0) * np.cos(theta)
-
+    # Use system COM distance, not forearm_length / 2.
+    # COM accounts for JAWS mass pulling center distally.
+    # See CONFIG["prosthetic_COM_from_elbow_mm"] for derivation.
+    tau_grav = forearm_mass_kg * g * L_com_m * np.cos(theta)
     return tau_grav
 
 
@@ -256,7 +259,9 @@ def calc_gravity_torque_elbow(forearm_mass_kg, forearm_length_mm,
 # CABLE TENSION REQUIRED FOR STATIC EQUILIBRIUM
 # ==============================================================
 
-def calc_cable_tension_required(forearm_mass_kg, forearm_length_mm,
+def calc_cable_tension_required(forearm_mass_kg,
+                                 com_from_elbow_mm,
+                                 total_length_mm,
                                  elbow_angle_deg, lift_tab_distance_mm,
                                  cable_approach_angle_deg=90.0,
                                  held_load_N=0.0,
@@ -268,22 +273,21 @@ def calc_cable_tension_required(forearm_mass_kg, forearm_length_mm,
     Method: STATIC EQUILIBRIUM — sum of moments about elbow = 0.
 
     Step-by-step derivation:
-        1.  τ_gravity = m × g × (L/2) × cos(θ_elbow)
-            Gravity moment trying to extend elbow.
+        1.  τ_gravity = m × g × L_com × cos(θ_elbow)
+            Gravity acts at the system CENTER OF MASS (L_com from elbow).
             Worst at 0° (horizontal), zero at 90° (vertical).
 
-        2.  τ_load = F_load × L × cos(θ_elbow)
-            Additional moment from any load held in the prehensor
-            (e.g., racket weight).  Acts at the END of the forearm (L, not L/2).
+        2.  τ_load = F_load × L_total × cos(θ_elbow)
+            A held load (e.g. racket) acts at the TIP of the TD assembly
+            (L_total from elbow), NOT at the COM.
 
         3.  τ_cable = F_cable × d × sin(θ_eff)
-            Cable moment resisting gravity.
+            Cable moment resisting gravity + load.
             d = lift tab distance; θ_eff = cable-to-forearm angle.
 
-        4.  τ_spring = externally computed elbow spring assist (if engaged).
+        4.  τ_spring = externally computed elbow spring assist.
 
         5.  Equilibrium:  τ_cable + τ_spring = τ_gravity + τ_load
-            Solve for F_cable:
             F_cable = (τ_gravity + τ_load − τ_spring) / (d × sin(θ_eff))
 
     WARNING: as θ_eff → 0 (cable parallel to forearm), F → ∞.
@@ -291,13 +295,20 @@ def calc_cable_tension_required(forearm_mass_kg, forearm_length_mm,
 
     Parameters
     ----------
-    forearm_mass_kg : float
-    forearm_length_mm : float
-    elbow_angle_deg : float or ndarray
+    forearm_mass_kg    : float              Total prosthetic assembly mass (kg)
+    com_from_elbow_mm  : float              Distance elbow → system COM (gravity lever arm, mm)
+    total_length_mm    : float              Distance elbow → TD tip (held-load lever arm, mm)
+
+    These two lengths are DIFFERENT and must not be conflated:
+      - Gravity acts at the center of mass (~263 mm from elbow)
+      - A held load acts at the tip of the TD (~437 mm from elbow)
+      Using the wrong length for either gives wrong force estimates.
+
+    elbow_angle_deg    : float or ndarray
     lift_tab_distance_mm : float
     cable_approach_angle_deg : float
-    held_load_N : float              Load at terminal device (N)
-    constant_90_mode : bool
+    held_load_N        : float              Load at terminal device tip (N)
+    constant_90_mode   : bool
     elbow_spring_torque_Nm : float or ndarray   Assist torque from spring
 
     Returns
@@ -305,15 +316,16 @@ def calc_cable_tension_required(forearm_mass_kg, forearm_length_mm,
     float or ndarray : required cable tension in N
     """
     g = 9.81
-    L_m = forearm_length_mm / 1000.0
-    d_m = lift_tab_distance_mm / 1000.0
+    L_com_m   = com_from_elbow_mm / 1000.0   # elbow → COM (for gravity torque)
+    L_total_m = total_length_mm / 1000.0     # elbow → tip (for held-load torque)
+    d_m       = lift_tab_distance_mm / 1000.0
     theta_elbow = np.radians(elbow_angle_deg)
 
-    # Step 1: gravity torque
-    tau_gravity = forearm_mass_kg * g * (L_m / 2.0) * np.cos(theta_elbow)
+    # Step 1: gravity torque (force at COM, lever arm = L_com × cos(θ))
+    tau_gravity = forearm_mass_kg * g * L_com_m * np.cos(theta_elbow)
 
-    # Step 2: held-load torque (load at wrist/TD, full forearm length)
-    tau_load = held_load_N * L_m * np.cos(theta_elbow)
+    # Step 2: held-load torque (load at TD tip, lever arm = L_total × cos(θ))
+    tau_load = held_load_N * L_total_m * np.cos(theta_elbow)
 
     # Net torque the cable must overcome (subtract spring assist)
     tau_needed = tau_gravity + tau_load - elbow_spring_torque_Nm
@@ -323,20 +335,17 @@ def calc_cable_tension_required(forearm_mass_kg, forearm_length_mm,
     if constant_90_mode:
         effective_moment_arm = d_m  # sin(90°) = 1
     else:
-        # Same geometry as calc_elbow_torque:
-        # Cable runs along upper arm, angle to forearm = elbow flexion angle.
         sin_theta = np.clip(np.sin(theta_elbow), 0.01, 1.0)  # floor at 0.01 to avoid ÷0
         effective_moment_arm = d_m * sin_theta
 
     F_cable = tau_needed / effective_moment_arm
 
-    # Sanity check: at 60° elbow, 0.89 kg forearm, 31mm lift tab:
-    #   gravity_torque = 0.89 * 9.81 * 0.23 * cos(60°) = 1.00 Nm
-    #   effective_arm = 0.031 * sin(60°) = 0.031 * 0.866 = 0.0268 m
-    #   F_cable = 1.00 / 0.0268 = 37.3 N
-    #   Does this make sense? 37 N ≈ 8.4 lbs of cable pull to hold
-    #   a 2-pound forearm at 60°. Yes — the short lever arm (31mm)
-    #   requires mechanical disadvantage, amplifying the force needed.
+    # Sanity check (updated): at 90° elbow, 0.89 kg forearm, COM=262.9 mm, d=31 mm:
+    #   tau_gravity = 0.89 × 9.81 × 0.2629 × cos(90°) = 0 Nm (forearm vertical)
+    #   At 60° elbow:
+    #   tau_gravity = 0.89 × 9.81 × 0.2629 × cos(60°) = 1.15 Nm
+    #   effective_arm = 0.031 × sin(60°) = 0.0268 m
+    #   F_cable = 1.15 / 0.0268 = 42.9 N  (vs old 37.3 N with wrong COM)
     return F_cable
 
 
@@ -357,7 +366,7 @@ def calc_efficiency_eta(grip_force_N, cable_tension_N):
     the user's cable effort translates to prehensor opening, not
     gripping.
 
-    [SOURCE: Ayub et al. 2016, Figure 5, DOI:10.1177/0309364616650077 -- VERIFIED]
+    [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- VERIFIED, Figure 5]
 
     Returns
     -------
@@ -528,7 +537,7 @@ def simulate_arm_state(config):
     # --- Gravity torque at mid-range elbow angle ---
     gravity_torque = calc_gravity_torque_elbow(
         c["prosthetic_forearm_mass_kg"],
-        c["forearm_length_mm"],
+        c["prosthetic_COM_from_elbow_mm"],
         elbow_angle
     )
 
@@ -547,7 +556,8 @@ def simulate_arm_state(config):
     # --- Required cable tension for static equilibrium ---
     cable_tension_req = calc_cable_tension_required(
         c["prosthetic_forearm_mass_kg"],
-        c["forearm_length_mm"],
+        c["prosthetic_COM_from_elbow_mm"],
+        c["prosthetic_total_length_mm"],
         elbow_angle,
         c["lift_tab_distance_mm"],
         cable_approach_angle_deg=90.0,

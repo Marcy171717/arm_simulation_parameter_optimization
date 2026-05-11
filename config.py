@@ -13,30 +13,35 @@ CONFIG = {
     # ANTHROPOMETRY
     # ==========================================================
 
-    "forearm_length_mm": 460,                  # DEFAULT: 460
-    # Length of prosthetic forearm (elbow joint center → wrist center).
-    # [SOURCE: De Leva P. 1996, J Biomech 29:1223-1230, Table 4 -- VERIFIED]
+    "forearm_length_mm": 460,
+    # !! DEPRECATED -- do not use this value directly in calculations.
+    # This is overwritten below by the derived block using correct geometry.
+    # Kept in dict for backward compatibility only.
+    # See prosthetic_forearm_tube_mm below for the correct value.
     # Units: mm
 
     "upper_arm_length_mm": 330,                # DEFAULT: 330
     # Length of humerus (residual limb reference).
-    # [SOURCE: De Leva P. 1996, J Biomech 29:1223-1230, Table 4 -- VERIFIED]
+    # [Ref#9: De Leva 1996 | DOI: https://pubmed.ncbi.nlm.nih.gov/8872282/ -- VERIFIED]
     # Units: mm
 
     "residual_limb_fraction": 0.6,             # DEFAULT: 0.6
+    # Anna Varified
     # Fraction of humerus retained after amputation (60% = typical transhumeral).
-    # [SOURCE: Clinical convention -- no primary citation, FLAG for team]
+    # [SOURCE: TEAM SOFT SPEC LIST -- no primary citation, verify with team]
     # Units: dimensionless
+    # Anna Approved
 
     "user_body_mass_kg": 70.0,                 # DEFAULT: 70.0
     # User body mass for %BW calculations.
     # [SOURCE: WHO reference adult male median -- VERIFIED]
     # Units: kg
+    # Should be
 
     "prosthetic_forearm_mass_kg": 0.89,        # DEFAULT: 0.89
     # Total mass of prosthetic forearm assembly.
     # Breakdown:
-    #   JAWS prehensor:  0.44 kg  [VERIFIED: TRS/Steeper spec sheet p.7]
+    #   JAWS prehensor:  0.44 kg  [Ref#6: TRS/Steeper spec sheet | URL: https://www.steepergroup.com/SteeperGroup/media/SteeperGroupMedia/Prosthetics/Upper%20Limb%20Prosthetics/TRS%20Terminal%20Devices/Catalogue%20Pages/TRS-Jaws-Prehensor-Ordering-Information.pdf]
     #   Forearm shell:   ~0.30 kg [ESTIMATE -- FLAG: no primary citation]
     #   Wrist unit:      ~0.15 kg [ESTIMATE -- FLAG: no primary citation]
     #   Total:           ~0.89 kg
@@ -45,20 +50,43 @@ CONFIG = {
     # forearm horizontal. The sim reflects this in calc_gravity_torque_elbow().
     # Units: kg
 
+    # --- Sound side anthropometry (De Leva 1996, adult males) ---
+
+    "sound_side_forearm_mm": 268.9,             # DEFAULT: 268.9
+    # Adult male biological forearm length, elbow joint center (EJC) to wrist joint center (WJC).
+    # [Ref#9: De Leva 1996, Table 4, Males, Forearm row
+    #  DOI: https://doi.org/10.1016/0021-9290(96)00011-2 -- VERIFIED]
+    # Units: mm
+
+    "sound_side_hand_mm": 187.9,
+    # Adult male hand length, WJC to DAC3 (tip of middle finger).
+    # [Ref#9: De Leva 1996, Table 4, Males, Hand row
+    #  DOI: https://doi.org/10.1016/0021-9290(96)00011-2 -- VERIFIED]
+    # Units: mm
+
+    "ICRC_length_reduction_mm": 20.0,
+    # Prosthetic forearm + TD should be shorter than sound side by this amount.
+    # Using 20 mm = conservative end of ICRC 10-20 mm range.
+    # [Ref#11: ICRC Transhumeral Prosthesis Manufacturing Guidelines, p.10, 2006
+    #  URL: https://www.icrc.org/sites/default/files/external/doc/en/assets/files/other/eng-trans-humeral.pdf
+    #  Direct quote: "The length of the forearm, including the hook, should be
+    #  1 to 2 cm shorter than the sound side." -- VERIFIED]
+    # Units: mm
+
     # ==========================================================
     # CABLE SYSTEM
     # ==========================================================
 
     "cable_friction_coeff": 0.1,               # DEFAULT: 0.1
+    # ANNA VERIFIED
     # Bowden cable friction coefficient (steel-on-steel, lubricated).
     # Governs capstan equation: T_out = T_in * exp(-mu * theta_wrap).
-    # [SOURCE: LeBlanc 1990 via Ayub 2016, DOI:10.1177/0309364616650077]
-    # Units: dimensionless
+    # [Ref#2: RoyMech 2026 | https://www.roymech.co.uk/Useful_Tables/Tribology/co_of_frict.htm --(cites Beardmore 2000)]    # Units: dimensionless
 
     "cable_stiffness_N_per_mm": None,          # DEFAULT: None  (None = rigid steel cable)
     # Spring stiffness of cable itself.  None = rigid (standard steel Bowden cable).
     # Set to float (e.g. 50.0) to model compliant/elastic cable.
-    # [SOURCE: toggle, no primary citation -- FLAG]
+    # [ESTIMATE: toggle parameter, no primary citation -- FLAG]
     # Units: N/mm (if set)
 
     "harness_attachment_x_mm": 0.0,            # DEFAULT: 0.0
@@ -69,12 +97,12 @@ CONFIG = {
     "harness_attachment_y_mm": 150.0,          # DEFAULT: 150.0
     # Vertical offset of cable attachment above GH joint center.
     # Approximate C7-to-GH distance.
-    # [SOURCE: anatomical estimate -- FLAG: needs anthropometric verification]
+    # [ESTIMATE: anatomical estimate -- FLAG: needs anthropometric verification]
     # Units: mm
 
     "ring_position_efficiency_factor": 0.92,   # DEFAULT: 0.92
     # Efficiency multiplier from harness ring placement (southwest = optimal).
-    # [SOURCE: Ayub 2016, Figure 5, DOI:10.1177/0309364616650077 -- VERIFIED]
+    # [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- VERIFIED, Figure 5]
     # Units: dimensionless
 
     # ==========================================================
@@ -83,16 +111,16 @@ CONFIG = {
 
     "shoulder_flexion_deg": 30.0,              # DEFAULT: 30.0
     # Shoulder flexion angle from neutral (forward arm raise). Primary control motion.
-    # [SOURCE: Ayub 2016 swept 0-60 deg]  Units: degrees
+    # [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- swept 0–60 deg]  Units: degrees
 
     "scapular_abduction_mm": 50.0,             # DEFAULT: 50.0
     # Lateral scapular displacement (adds cable excursion on top of shoulder flexion).
-    # [SOURCE: Ayub 2016 swept 0-100 mm]  Units: mm
+    # [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- swept 0–100 mm]  Units: mm
 
     "shoulder_to_cable_moment_arm_mm": 100.0,  # DEFAULT: 100.0
     # Perpendicular distance from GH joint center to cable line of action.
     # Converts shoulder rotation to cable excursion: excursion = arm * angle_rad.
-    # [SOURCE: geometric estimate -- FLAG: sensitivity analysis required]
+    # [ESTIMATE: geometric estimate -- FLAG: sensitivity analysis required]
     # Units: mm
 
     # ==========================================================
@@ -102,8 +130,7 @@ CONFIG = {
     "lift_tab_distance_mm": 31.0,              # DEFAULT: 31.0  ← most important parameter to experiment with
     # Distance from elbow joint center to lift tab on proximal forearm.
     # This is a LEVER ARM, not a pulley radius.
-    # [SOURCE: Fryer CM. Chapter 6B. Atlas of Limb Prosthetics, 2nd ed. 1992.
-    #  "3.1 cm (1.25 in.) distal to elbow axis" -- VERIFIED]
+    # [Ref#2: Fryer 1992 Ch.6B | URL: http://www.oandplibrary.org/alp/chap06-02.asp -- VERIFIED; "3.1 cm distal to elbow axis"]
     #
     # How the lever works (anatomy analogy):
     #   Think of the elbow joint as the fulcrum of a lever.
@@ -130,12 +157,12 @@ CONFIG = {
 
     "elbow_ROM_deg_max": 120.0,                # DEFAULT: 120.0
     # Maximum elbow flexion. Badminton smash needs ~70.6 deg (Zhang 2016).
-    # [SOURCE: Team Soft Spec List]  Units: degrees
+    # [SOURCE: TEAM SOFT SPEC LIST]  Units: degrees
 
     "constant_90_pulley_mode": False,          # DEFAULT: False
     # TOGGLE: dual-pulley system forces cable perpendicular to forearm at all angles.
     # Effect: sin(theta)=1 always → max torque at all angles, but no proprioceptive variation.
-    # [SOURCE: original design concept, Anna LaPella team]
+    # [SOURCE: TEAM SOFT SPEC LIST -- Anna LaPella team design concept]
 
     "elbow_lock_state": 'unlocked',            # DEFAULT: "unlocked"
     # "unlocked" = cable drives elbow flexion.
@@ -143,10 +170,7 @@ CONFIG = {
     # The lock is operated by a SEPARATE cable (not modeled dynamically here).
     # Lock excursion required: 13 mm (0.5 in)
     # Lock force required: ~8.8 N (0.9 kg / 2 lb)
-    # [SOURCE: Fryer CM. Chapter 6B. Atlas of Limb Prosthetics. 2nd ed. 1992.
-    #  Direct quote: "An excursion of 1.3 cm (1/2 in.) and a force of
-    #  approximately 0.9 kg (2 lb) are necessary to cycle the elbow unit."
-    #  -- VERIFIED: primary textbook]
+    # [Ref#2: Fryer 1992 Ch.6B | URL: http://www.oandplibrary.org/alp/chap06-02.asp -- VERIFIED; "1.3 cm excursion, ~0.9 kg force to cycle elbow unit"]
 
     # ==========================================================
     # ELBOW BYPASS SPRING (gravity assist)
@@ -154,12 +178,12 @@ CONFIG = {
 
     "elbow_spring_engaged": False,             # DEFAULT: False
     # TOGGLE: torsional spring at elbow stores energy during flexion, returns during extension.
-    # [SOURCE: Fryer & Michael 1992 Ch6A "Spring Lift Assist"; USPTO 11806299]
+    # [Ref#2: Fryer & Michael 1992 Ch.6A | URL: http://www.oandplibrary.org/alp/chap06-02.asp -- "Spring Lift Assist"]
 
     "elbow_spring_stiffness_Nm_per_rad": 5.0,  # DEFAULT: 5.0
     # Rotational stiffness: tau = k * theta.
     # At 90 deg: tau = 5.0 * 1.57 = 7.85 Nm assist.
-    # [ESTIMATE: sized to partially offset gravity torque ~1.8 Nm -- FLAG]
+    # [ESTIMATE: no primary citation -- FLAG | sensitivity analysis required; sized ~1.8 Nm gravity offset]
     # Units: Nm/rad
 
     "elbow_spring_natural_angle_deg": 90.0,    # DEFAULT: 90.0
@@ -172,21 +196,21 @@ CONFIG = {
     "wrist_ESAR_engaged": True,                # DEFAULT: True
     # TOGGLE: torsional ESAR spring at wrist. Stores energy in backswing,
     # releases into wrist flexion at impact (like ESAR feet).
-    # [SOURCE: original design concept, Anna LaPella team]
+    # [SOURCE: TEAM SOFT SPEC LIST -- Anna LaPella team design concept]
 
     "wrist_spring_stiffness_Nm_per_rad": 13.0, # DEFAULT: 13.0
     # Rotational stiffness of ESAR wrist spring.
     # Sizing: peak wrist extension moment = 20.44 Nm (Ramasamy 2022).
     # At 120 deg (2.09 rad): k_min = 20.44/2.09 = ~9.8 Nm/rad. Default adds 30% margin.
-    # [SOURCE: Ramasamy et al. 2022, Table 1, DOI:10.3390/app12020880]
+    # [Ref#4: Ramasamy et al. 2022 | DOI: https://doi.org/10.3390/app12020880 -- VERIFIED, Table 1]
     # Units: Nm/rad
 
     "wrist_ROM_deg_extension": 20.0,           # DEFAULT: 20.0
-    # Max wrist extension from neutral.  [SOURCE: Team Soft Spec List]  Units: degrees
+    # Max wrist extension from neutral.  [SOURCE: TEAM SOFT SPEC LIST]  Units: degrees
 
     "wrist_ROM_deg_flexion": 120.0,            # DEFAULT: 120.0
-    # Max wrist flexion from neutral.  [SOURCE: Team Soft Spec List]
-    # Literature: badminton players use 85.9 deg (Zhang 2016).  Units: degrees
+    # Max wrist flexion from neutral.  [SOURCE: TEAM SOFT SPEC LIST]
+    # Literature: badminton players use 85.9 deg [Ref#7: Zhang et al. 2016 | DOI: https://doi.org/10.1515/hukin-2016-0006].  Units: degrees
 
     "wrist_lock_angle_deg": None,              # DEFAULT: None
     # If set, wrist is locked at this angle.  None = free.
@@ -203,7 +227,7 @@ CONFIG = {
     # TRS/Steeper JAWS VO Prehensor (part: NJAWS-TD).
     # VO = cable OPENS jaws; spring CLOSES them.
     # Key advantage: NO cable tension needed to MAINTAIN grip during smash.
-    # [SOURCE: TRS/Steeper Grip Prehensors Ordering Information, p.7 -- VERIFIED]
+    # [Ref#6: TRS/Steeper spec sheet p.7 | URL: https://www.steepergroup.com -- VERIFIED]
     #
     # Why JAWS over GRIP 3:
     #   - GRIP 3 is VC (voluntary closing) -- requires continuous cable tension
@@ -222,44 +246,43 @@ CONFIG = {
     #       This is an identified design gap. Custom TD would be ideal future work.
 
     "TD_mass_kg": 0.44,                       # DEFAULT: 0.440
-    # [SOURCE: TRS/Steeper spec sheet p.7 -- VERIFIED]  Units: kg
+    # [Ref#6: TRS/Steeper spec sheet p.7 | URL: https://www.steepergroup.com -- VERIFIED]  Units: kg
 
     "TD_length_mm": 127.0,                     # DEFAULT: 127.0
-    # [SOURCE: TRS/Steeper spec sheet p.7 -- VERIFIED]  Units: mm
+    # [Ref#6: TRS/Steeper spec sheet p.7 | URL: https://www.steepergroup.com -- VERIFIED]  Units: mm
 
     "TD_width_max_mm": 53.0,                   # DEFAULT: 53.0
-    # [SOURCE: TRS/Steeper spec sheet p.7 -- VERIFIED]  Units: mm
+    # [Ref#6: TRS/Steeper spec sheet p.7 | URL: https://www.steepergroup.com -- VERIFIED]  Units: mm
 
     "TD_height_max_mm": 99.0,                  # DEFAULT: 99.0
-    # [SOURCE: TRS/Steeper spec sheet p.7 -- VERIFIED]  Units: mm
+    # [Ref#6: TRS/Steeper spec sheet p.7 | URL: https://www.steepergroup.com -- VERIFIED]  Units: mm
 
     "TD_mount": '0.5_inch_20TPI',              # DEFAULT: "0.5_inch_20TPI"
-    # [SOURCE: TRS/Steeper spec sheet p.7 -- VERIFIED]
+    # [Ref#6: TRS/Steeper spec sheet p.7 | URL: https://www.steepergroup.com -- VERIFIED]
 
     "TD_gripping_surface": 'polyurethane_replaceable',  # DEFAULT: "polyurethane_replaceable"
-    # [SOURCE: TRS/Steeper spec sheet p.7 -- VERIFIED]
+    # [Ref#6: TRS/Steeper spec sheet p.7 | URL: https://www.steepergroup.com -- VERIFIED]
 
     "TD_grip_force_levels": 4,                 # DEFAULT: 4
     # 4 discrete spring preload settings via shift lever.
-    # [SOURCE: TRS/Steeper spec sheet p.7 -- VERIFIED]
+    # [Ref#6: TRS/Steeper spec sheet p.7 | URL: https://www.steepergroup.com -- VERIFIED]
 
     "TD_open_excursion_mm": 50.8,              # DEFAULT: 50.8
     # Cable excursion to fully open prehensor (2 inches).
-    # [SOURCE: NAP NBK453290 -- VERIFIED, but measured on hook, NOT JAWS.
-    #  FLAG: contact TRS/Fillauer for JAWS-specific value.]
+    # [Ref#3: NAP 2017 | URL: https://www.ncbi.nlm.nih.gov/books/NBK453290/ -- VERIFIED (hook data); FLAG: contact TRS/Fillauer for JAWS-specific value.]
     # Units: mm
 
     "TD_open_force_range_N": (50.0, 120.0),    # DEFAULT: (50.0, 120.0)
     # Cable tension to open prehensor.
-    # [SOURCE: PMC6874327 -- hook data, FLAG: verify for JAWS]  Units: N
+    # [Ref#5: Smit 2018 | URL: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5808823/ -- hook data; FLAG: verify for JAWS]  Units: N
 
     "grip_force_target_ADL_N": (20.0, 30.0),   # DEFAULT: (20.0, 30.0)
     # Grip force for activities of daily living.
-    # [SOURCE: Ayub 2016, DOI:10.1177/0309364616650077 -- VERIFIED]  Units: N
+    # [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- VERIFIED]  Units: N
 
     "grip_force_target_badminton_N": (40.0, 80.0),  # DEFAULT: (40.0, 80.0)
     # Estimated grip force for racket retention during smash.
-    # [ESTIMATE -- FLAG: needs experimental verification]  Units: N
+    # [ESTIMATE: no primary citation -- FLAG | experimental verification needed]  Units: N
 
     # ==========================================================
     # DESIGN SPECS (Team Soft Spec List)
@@ -287,54 +310,136 @@ CONFIG = {
 
     "badminton_shoulder_internal_rotation_moment_Nm": 74.13,  # DEFAULT: 74.13
     # Peak shoulder internal rotation moment during jump smash.
-    # [SOURCE: Ramasamy 2022, Table 1 -- VERIFIED]  Units: Nm
+    # [Ref#4: Ramasamy et al. 2022 | DOI: https://doi.org/10.3390/app12020880 -- VERIFIED, Table 1]  Units: Nm
 
     "badminton_shoulder_moment_SD_Nm": 11.7,  # DEFAULT: 11.70
 
     "badminton_elbow_flexion_moment_Nm": 28.31,  # DEFAULT: 28.31
     # Peak elbow flexion moment during jump smash.
-    # [SOURCE: Ramasamy 2022, Table 1 -- VERIFIED]  Units: Nm
+    # [Ref#4: Ramasamy et al. 2022 | DOI: https://doi.org/10.3390/app12020880 -- VERIFIED, Table 1]  Units: Nm
 
     "badminton_elbow_moment_SD_Nm": 14.44,     # DEFAULT: 14.44
 
     "badminton_wrist_extension_moment_Nm": 20.44,  # DEFAULT: 20.44
     # Peak wrist extension moment during jump smash. Sizes ESAR wrist spring.
-    # [SOURCE: Ramasamy 2022, Table 1 -- VERIFIED]  Units: Nm
+    # [Ref#4: Ramasamy et al. 2022 | DOI: https://doi.org/10.3390/app12020880 -- VERIFIED, Table 1]  Units: Nm
 
     "badminton_wrist_moment_SD_Nm": 3.0,      # DEFAULT: 3.00
 
     "badminton_elbow_ROM_required_deg": 70.6,  # DEFAULT: 70.6
     # Elbow ROM used during smash by skilled players.
-    # [SOURCE: Zhang 2016, Table 2, DOI:10.1515/hukin-2016-0006]  Units: degrees
+    # [Ref#7: Zhang et al. 2016 | DOI: https://doi.org/10.1515/hukin-2016-0006 -- VERIFIED, Table 2]  Units: degrees
 
     "badminton_wrist_ROM_required_deg": 85.9,  # DEFAULT: 85.9
     # Wrist ROM used during smash.
-    # [SOURCE: Zhang 2016, Table 2]  Units: degrees
+    # [Ref#7: Zhang et al. 2016 | DOI: https://doi.org/10.1515/hukin-2016-0006 -- VERIFIED, Table 2]  Units: degrees
 
     "badminton_racket_head_speed_ms": 61.2,    # DEFAULT: 61.2
     # Average racket head speed at impact, elite players.
-    # [SOURCE: Ramasamy 2022, abstract]  Units: m/s
+    # [Ref#4: Ramasamy et al. 2022 | DOI: https://doi.org/10.3390/app12020880 -- VERIFIED, abstract]  Units: m/s
 
     # ==========================================================
     # VALIDATION BENCHMARKS — do not change
     # ==========================================================
 
     "validation_elbow_full_flex_excursion_mm": 50.8,  # DEFAULT: 50.8
-    # [SOURCE: NAP NBK453290 -- VERIFIED]
+    # [Ref#3: NAP 2017 | URL: https://www.ncbi.nlm.nih.gov/books/NBK453290/ -- VERIFIED]
 
     "validation_VO_open_excursion_mm": 50.8,   # DEFAULT: 50.8
-    # [SOURCE: NAP NBK453290 -- VERIFIED]
+    # [Ref#3: NAP 2017 | URL: https://www.ncbi.nlm.nih.gov/books/NBK453290/ -- VERIFIED]
     # NOTE: one unverified source cited 38.1 mm (1.5 in). Conflicts with NAP.
 
     "validation_max_user_cable_force_N": 257.0,  # DEFAULT: 257.0
-    # [SOURCE: Smit et al. 2018, PMC5808823 -- transradial population]
+    # [Ref#5: Smit 2018 | URL: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5808823/ -- VERIFIED, transradial population]
 
     "validation_efficiency_gain_15_to_60_deg": 0.6,  # DEFAULT: 0.60
-    # [SOURCE: Ayub 2016, Figure 5 -- VERIFIED]
+    # [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- VERIFIED, Figure 5]
 
     "validation_grip_force_daily_N": (20.0, 30.0),  # DEFAULT: (20.0, 30.0)
-    # [SOURCE: Ayub 2016 -- VERIFIED]
+    # [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- VERIFIED]
 }
+
+# ==============================================================
+# DERIVED PARAMETERS
+# These are computed automatically from source parameters above.
+# Change a source value and these update automatically.
+# Do NOT hardcode these numbers -- always compute from CONFIG keys.
+# ==============================================================
+
+# --- Prosthetic forearm geometry ---
+
+CONFIG["prosthetic_total_length_mm"] = (
+    CONFIG["sound_side_forearm_mm"]
+    + CONFIG["sound_side_hand_mm"]
+    - CONFIG["ICRC_length_reduction_mm"]
+)
+# Total prosthetic length from elbow joint center to tip of JAWS prehensor.
+# DERIVED: (sound_side_forearm + sound_side_hand) - ICRC_reduction
+#        = (268.9 + 187.9) - 20.0 = 436.8 mm
+# Change sound_side_forearm_mm or ICRC_length_reduction_mm and this updates.
+# Units: mm
+
+CONFIG["prosthetic_forearm_tube_mm"] = (
+    CONFIG["prosthetic_total_length_mm"]
+    - CONFIG["TD_length_mm"]
+)
+# Length of prosthetic forearm tube from elbow joint center to wrist unit.
+# DERIVED: prosthetic_total_length - TD_length
+#        = 436.8 - 127.0 = 309.8 mm
+# Units: mm
+
+# Overwrite the old wrong value with the correct derived value
+CONFIG["forearm_length_mm"] = CONFIG["prosthetic_forearm_tube_mm"]
+# [DERIVED: see prosthetic_forearm_tube_mm above -- replaces hardcoded 460]
+
+# --- System center of mass (two-segment formula) ---
+# Physical meaning: where gravity effectively "pulls" on the forearm assembly.
+# This is NOT the same as forearm tube length / 2 because the JAWS prehensor
+# (0.44 kg) hangs off the end and shifts the COM distally.
+
+_m_shell = CONFIG["prosthetic_forearm_mass_kg"] - CONFIG["TD_mass_kg"]
+# Mass of forearm shell alone (total assembly minus JAWS)
+# = 0.89 - 0.44 = 0.45 kg
+
+_L_shell_com = CONFIG["prosthetic_forearm_tube_mm"] * 0.5
+# COM of forearm shell from elbow, assuming uniform mass distribution.
+# [ESTIMATE: uniform shell -- FLAG: real shell COM unknown]
+# = 309.8 * 0.5 = 154.9 mm
+
+_L_JAWS_com = (
+    CONFIG["prosthetic_forearm_tube_mm"]
+    + CONFIG["TD_length_mm"] * 0.5
+)
+# COM of JAWS prehensor from elbow, assuming COM at midpoint of JAWS length.
+# [ESTIMATE: JAWS COM at midpoint -- FLAG: verify with TRS/Fillauer]
+# = 309.8 + 127.0 * 0.5 = 373.3 mm
+
+CONFIG["prosthetic_COM_from_elbow_mm"] = (
+    (_m_shell * _L_shell_com + CONFIG["TD_mass_kg"] * _L_JAWS_com)
+    / CONFIG["prosthetic_forearm_mass_kg"]
+)
+# Distance from elbow joint center to center of mass of full forearm assembly.
+# Used in gravity torque calculation: tau = m * g * L_com * cos(theta)
+# DERIVED two-segment COM formula:
+#   L_com = (m_shell * L_shell_com + m_JAWS * L_JAWS_com) / m_total
+#         = (0.45 * 154.9 + 0.44 * 373.3) / 0.89
+#         = (69.7 + 164.3) / 0.89
+#         = 262.9 mm
+# Units: mm
+
+# --- Sanity check (printed on import if run directly, silent otherwise) ---
+_expected_total = 436.8
+_expected_tube  = 309.8
+_expected_COM   = 262.9
+_tol = 0.5  # mm tolerance for floating point
+
+assert abs(CONFIG["prosthetic_total_length_mm"] - _expected_total) < _tol, \
+    f"prosthetic_total_length_mm = {CONFIG['prosthetic_total_length_mm']:.1f}, expected {_expected_total}"
+assert abs(CONFIG["prosthetic_forearm_tube_mm"] - _expected_tube) < _tol, \
+    f"prosthetic_forearm_tube_mm = {CONFIG['prosthetic_forearm_tube_mm']:.1f}, expected {_expected_tube}"
+assert abs(CONFIG["prosthetic_COM_from_elbow_mm"] - _expected_COM) < _tol, \
+    f"prosthetic_COM_from_elbow_mm = {CONFIG['prosthetic_COM_from_elbow_mm']:.1f}, expected {_expected_COM}"
+# If any assert fails, the numbers are wrong -- check source parameters.
 
 
 if __name__ == "__main__":
