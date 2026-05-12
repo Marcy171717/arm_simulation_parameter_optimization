@@ -209,10 +209,11 @@ def optimize_for_specs(cfg):
         # Starting at 10 deg gives a sane, clinically relevant result.
         max_tension = 0
         for angle in np.linspace(10, 120, 20):
-            defl = angle - c["elbow_spring_natural_angle_deg"]
+            defl = c["elbow_spring_natural_angle_deg"] - angle
             sp_t = calc_ESAR_spring_torque(c["elbow_spring_stiffness_Nm_per_rad"], defl)
             t = calc_cable_tension_required(c["prosthetic_forearm_mass_kg"],
-                c["forearm_length_mm"], angle, x[0], 90.0, 0.0, False, sp_t)
+                c["prosthetic_COM_from_elbow_mm"], c["prosthetic_total_length_mm"],
+                angle, x[0], 90.0, 0.0, False, sp_t)
             max_tension = max(max_tension, float(t))
 
         # Penalty for exceeding user capacity

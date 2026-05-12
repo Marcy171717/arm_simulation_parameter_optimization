@@ -27,11 +27,11 @@ def savefig(fig, name):
 
 # ── Plot 1: Cable Transmission Efficiency vs Shoulder Flexion ──
 def plot1(cfg):
-    angles = np.linspace(0, 60, 200)
+    angles = np.linspace(0, 60, 200)       
     mu = cfg["cable_friction_coeff"] / cfg["ring_position_efficiency_factor"]
     eff = np.array([calc_cable_friction_loss(1.0,
         calc_wrap_angle(cfg["harness_attachment_x_mm"], cfg["harness_attachment_y_mm"],
-            a, cfg["forearm_length_mm"]), mu) for a in angles])
+            a, cfg["prosthetic_forearm_tube_mm"]), mu) for a in angles])
     fig, ax = plt.subplots(figsize=(9, 5))
     ax.plot(angles, eff * 100, "b-", lw=2)
     ax.axvline(15, color="gray", ls="--", lw=1, label="15°")
@@ -65,10 +65,13 @@ def plot1(cfg):
 
 # ── Plot 2: Elbow Torque vs Joint Angle (lift tab sweep) ──
 def plot2(cfg):
-    angles = np.linspace(1, 120, 200)
-    tab_dists = [20, 31, 40, 50]
-    F = 100.0  # reference cable tension N
-    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 9), sharex=True)
+    angles = np.linspace(10, 120, 200) # angle of joint elbow flexion ~10-120 deg
+    # Start at 10 deg, not 0-1 deg: at near-0 deg, sin(theta)->0 causing
+    # cable tension to blow up to infinity (cable parallel to forearm).
+    # Users never operate below ~10 deg flexion in practice.
+    tab_dists = [20, 31, 40, 50]    # Various realistic tab distances
+    F = 100.0  # reference cable tension N (within user capacity; max = 257 N per Smit 2018)
+    fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(10, 9), sharex=True) # 
     colors = plt.cm.viridis(np.linspace(0.2, 0.9, len(tab_dists)))
     for d, col in zip(tab_dists, colors):
         t_std = calc_elbow_torque(F, d, angles, 90.0, False)
@@ -77,7 +80,7 @@ def plot2(cfg):
         ax1.plot(angles, t_std, "-", color=col, lw=2, label=lbl+" std")
         ax1.plot(angles, t_90, "--", color=col, lw=1.5, label=lbl+" 90°")
     grav = calc_gravity_torque_elbow(cfg["prosthetic_forearm_mass_kg"],
-        cfg["forearm_length_mm"], angles)
+        cfg["prosthetic_COM_from_elbow_mm"], angles)
     ax1.plot(angles, grav, "k--", lw=2.5, label="Gravity torque")
     bm = cfg["badminton_elbow_flexion_moment_Nm"]
     bsd = cfg["badminton_elbow_moment_SD_Nm"]
@@ -97,10 +100,11 @@ def plot2(cfg):
         for a in angles:
             sp_t = 0.0
             if engaged:
-                defl = a - cfg["elbow_spring_natural_angle_deg"]
+                defl = cfg["elbow_spring_natural_angle_deg"] - a
                 sp_t = calc_ESAR_spring_torque(cfg["elbow_spring_stiffness_Nm_per_rad"], defl)
             t = calc_cable_tension_required(cfg["prosthetic_forearm_mass_kg"],
-                cfg["forearm_length_mm"], a, cfg["lift_tab_distance_mm"],
+                cfg["prosthetic_COM_from_elbow_mm"], cfg["prosthetic_total_length_mm"],
+                a, cfg["lift_tab_distance_mm"],
                 90.0, 0.0, cfg["constant_90_pulley_mode"], sp_t)
             tensions.append(t)
         ax2.plot(angles, tensions, ls, lw=2, label=lbl)
@@ -120,7 +124,8 @@ def plot3(cfg):
     fig, ax = plt.subplots(figsize=(9, 6))
     for ea in elbow_angles:
         tens = [calc_cable_tension_required(cfg["prosthetic_forearm_mass_kg"],
-            cfg["forearm_length_mm"], ea, cfg["lift_tab_distance_mm"],
+            cfg["prosthetic_COM_from_elbow_mm"], cfg["prosthetic_total_length_mm"],
+            ea, cfg["lift_tab_distance_mm"],
             90.0, ld, cfg["constant_90_pulley_mode"], 0.0) for ld in loads]
         ax.plot(loads, tens, lw=2, label=f"Elbow {ea}°")
     ax.axhline(cfg["validation_max_user_cable_force_N"], color="red", ls="--",
@@ -226,16 +231,18 @@ def plot6(cfg):
 
 # ── Plot 7: Elbow Spring Toggle Comparison ──
 def plot7(cfg):
-    angles = np.linspace(1, 120, 200)
+    angles = np.linspace(10, 120, 200)
     tensions_off, tensions_on = [], []
     for a in angles:
         t_off = calc_cable_tension_required(cfg["prosthetic_forearm_mass_kg"],
-            cfg["forearm_length_mm"], a, cfg["lift_tab_distance_mm"],
+            cfg["prosthetic_COM_from_elbow_mm"], cfg["prosthetic_total_length_mm"],
+            a, cfg["lift_tab_distance_mm"],
             90.0, 0.0, cfg["constant_90_pulley_mode"], 0.0)
-        defl = a - cfg["elbow_spring_natural_angle_deg"]
+        defl = cfg["elbow_spring_natural_angle_deg"] - a
         sp = calc_ESAR_spring_torque(cfg["elbow_spring_stiffness_Nm_per_rad"], defl)
         t_on = calc_cable_tension_required(cfg["prosthetic_forearm_mass_kg"],
-            cfg["forearm_length_mm"], a, cfg["lift_tab_distance_mm"],
+            cfg["prosthetic_COM_from_elbow_mm"], cfg["prosthetic_total_length_mm"],
+            a, cfg["lift_tab_distance_mm"],
             90.0, 0.0, cfg["constant_90_pulley_mode"], sp)
         tensions_off.append(t_off)
         tensions_on.append(t_on)
@@ -336,7 +343,7 @@ def plot10(cfg):
     torque_std = calc_elbow_torque(F_cable, tab_range, elbow_at_contact, 90.0, False)
     torque_spring = torque_std.copy()
     for i, d in enumerate(tab_range):
-        defl = elbow_at_contact - cfg["elbow_spring_natural_angle_deg"]
+        defl = cfg["elbow_spring_natural_angle_deg"] - elbow_at_contact
         sp = calc_ESAR_spring_torque(cfg["elbow_spring_stiffness_Nm_per_rad"], defl)
         torque_spring[i] = torque_std[i] + max(sp, 0)
     bm = cfg["badminton_elbow_flexion_moment_Nm"]
@@ -366,9 +373,9 @@ def plot10(cfg):
         transform=ax.transAxes, fontsize=8, va="top",
         bbox=dict(fc="lightyellow", alpha=0.9))
     ax.text(0.02, 0.55,
-        "At contact angle (30°), spring natural angle is 90°\n"
-        "→ spring resists flexion at this angle (spring deflection = −60°).\n"
-        "Spring assists only above 90°. max(sp, 0) prevents subtraction of assist.",
+        "At contact angle (30deg), spring natural angle is 90deg.\n"
+        "Spring pushes toward 90deg = assists flexion (+5.2 Nm).\n"
+        "Past 90deg, spring resists further flexion (clamped to 0 via max).",
         transform=ax.transAxes, fontsize=7, va="top",
         bbox=dict(fc="lightyellow", alpha=0.9))
     ax.legend(loc="lower right")
@@ -419,6 +426,25 @@ if __name__ == "__main__":
     validation_results = run_all_validations(cfg)
     print_validation_report(validation_results)
 
+    # Forearm geometry summary
+    grav_0deg = (cfg["prosthetic_forearm_mass_kg"] * 9.81
+                 * cfg["prosthetic_COM_from_elbow_mm"] / 1000.0)
     print("\n" + "=" * 60)
+    print("Forearm geometry summary:")
+    print(f"  Sound side (EJC->fingertip): "
+          f"{cfg['sound_side_forearm_mm'] + cfg['sound_side_hand_mm']:.1f} mm"
+          f"  [De Leva 1996]")
+    print(f"  Prosthetic total (EJC->tip): "
+          f"{cfg['prosthetic_total_length_mm']:.1f} mm"
+          f"  [ICRC 2006: {cfg['ICRC_length_reduction_mm']:.0f} mm shorter than sound side]")
+    print(f"  Prosthetic forearm tube:     "
+          f"{cfg['prosthetic_forearm_tube_mm']:.1f} mm"
+          f"  [total - JAWS {cfg['TD_length_mm']:.0f} mm]")
+    print(f"  System COM from elbow:       "
+          f"{cfg['prosthetic_COM_from_elbow_mm']:.1f} mm"
+          f"  [two-segment COM calculation]")
+    print(f"  Gravity torque at 0 deg:     "
+          f"{grav_0deg:.2f} Nm  [computed]")
+    print("=" * 60)
     print("Simulation complete. All outputs in ./output/")
     print("=" * 60)

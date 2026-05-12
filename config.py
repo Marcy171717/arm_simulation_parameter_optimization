@@ -53,14 +53,14 @@ CONFIG = {
 
     # --- Sound side anthropometry (De Leva 1996, adult males) ---
 
-    "sound_side_forearm_mm": 222.5,             # DEFAULT: 222.5
+    "sound_side_forearm_mm": 266.9,             # DEFAULT: 266.9
     # Adult male biological forearm length, elbow joint center (EJC) to wrist joint center (WJC).
     # [Ref#9: De Leva 1996, Table 4, Males, Forearm row | DOI: https://pubmed.ncbi.nlm.nih.gov/8872282/ -- VERIFIED]
     # Units: mm
     # Anna Verified
 
 
-    "sound_side_hand_mm": 152.5,             # DEFAULT: 152.5
+    "sound_side_hand_mm": 187.9,             # DEFAULT: 187.9
     # Adult male hand length, WJC to DAC3 (tip of middle finger).
     # [Ref#9: De Leva 1996, Table 4, Males, Hand row | DOI: https://pubmed.ncbi.nlm.nih.gov/8872282/ -- VERIFIED]
     # Units: mm
@@ -106,7 +106,8 @@ CONFIG = {
     # Vertical offset of cable attachment point above glenohumeral (GH) joint center.
     # GH joint = shoulder ball-and-socket joint center.
     # Literature indicates "should be distance from C7 to GH joint center". This is an APPROXIMATION of that distance from C7 to GH joint center.
-    # [Ref#1: Ayub 2016 | DOI: https://orbiscascade-washington.primo.exlibrisgroup.com/discovery/fulldisplay?docid=cdi_pubmed_primary_27469105&context=PC&vid=01ALLIANCE_UW:UW&lang=en&search_scope=UW_EVERYTHING&adaptor=Primo%20Central&tab=UW_default&query=any,contains,Evaluation%20of%20transradial%20body-powered%20prostheses%20using%20a%20robotic%20simulator -- VERIFIED, Figure 5]    # Units: mm
+    # [Ref#1: Ayub 2016 | DOI: https://orbiscascade-washington.primo.exlibrisgroup.com/discovery/fulldisplay?docid=cdi_pubmed_primary_27469105&context=PC&vid=01ALLIANCE_UW:UW&lang=en&search_scope=UW_EVERYTHING&adaptor=Primo%20Central&tab=UW_default&query=any,contains,Evaluation%20of%20transradial%20body-powered%20prostheses%20using%20a%20robotic%20simulator -- VERIFIED, Figure 5]
+    # Units: mm
     # Anna Verified
 
     "ring_position_efficiency_factor": 0.92,   # DEFAULT: 0.92
@@ -255,7 +256,7 @@ CONFIG = {
     # FLAG: no sport-specific body-powered TD exists for badminton in literature.
     #       This is an identified design gap. Custom TD would be ideal future work.
 
-    "TD_mass_kg": 0.44,                       # DEFAULT: 0.440
+    "TD_mass_kg": 0.440,                      # DEFAULT: 0.440
     # [Ref#6: TRS/Steeper spec sheet p.7 | URL: https://www.steepergroup.com -- VERIFIED]  Units: kg
 
     "TD_length_mm": 127.0,                     # DEFAULT: 127.0
@@ -330,7 +331,7 @@ CONFIG = {
     # Anna Verified
 
     "badminton_elbow_moment_SD_Nm": 14.44,     # DEFAULT: 14.44
-    # Anna Varified
+    # Anna Verified
 
     "badminton_wrist_extension_moment_Nm": 20.44,  # DEFAULT: 20.44
     # Peak wrist extension moment during jump smash. Sizes ESAR wrist spring.
@@ -387,7 +388,7 @@ CONFIG["prosthetic_total_length_mm"] = (
 )
 # Total prosthetic length from elbow joint center to tip of JAWS prehensor.
 # DERIVED: (sound_side_forearm + sound_side_hand) - ICRC_reduction
-#        = (268.9 + 187.9) - 20.0 = 436.8 mm
+#        = (266.9 + 187.9) - 20.0 = 434.8 mm
 # Change sound_side_forearm_mm or ICRC_length_reduction_mm and this updates.
 # Units: mm
 
@@ -397,7 +398,7 @@ CONFIG["prosthetic_forearm_tube_mm"] = (
 )
 # Length of prosthetic forearm tube from elbow joint center to wrist unit.
 # DERIVED: prosthetic_total_length - TD_length
-#        = 436.8 - 127.0 = 309.8 mm
+#        = 434.8 - 127.0 = 307.8 mm
 # Units: mm
 
 if CONFIG["override_prosthetic_forearm_tube_mm"] is not None:
@@ -420,7 +421,7 @@ _m_shell = CONFIG["prosthetic_forearm_mass_kg"] - CONFIG["TD_mass_kg"]
 _L_shell_com = CONFIG["prosthetic_forearm_tube_mm"] * 0.5
 # COM of forearm shell from elbow, assuming uniform mass distribution.
 # [ESTIMATE: uniform shell -- FLAG: real shell COM unknown]
-# = 309.8 * 0.5 = 154.9 mm
+# = 307.8 * 0.5 = 153.9 mm
 
 _L_JAWS_com = (
     CONFIG["prosthetic_forearm_tube_mm"]
@@ -428,7 +429,7 @@ _L_JAWS_com = (
 )
 # COM of JAWS prehensor from elbow, assuming COM at midpoint of JAWS length.
 # [ESTIMATE: JAWS COM at midpoint -- FLAG: verify with TRS/Fillauer]
-# = 309.8 + 127.0 * 0.5 = 373.3 mm
+# = 307.8 + 127.0 * 0.5 = 371.3 mm
 
 CONFIG["prosthetic_COM_from_elbow_mm"] = (
     (_m_shell * _L_shell_com + CONFIG["TD_mass_kg"] * _L_JAWS_com)
@@ -438,9 +439,9 @@ CONFIG["prosthetic_COM_from_elbow_mm"] = (
 # Used in gravity torque calculation: tau = m * g * L_com * cos(theta)
 # DERIVED two-segment COM formula:
 #   L_com = (m_shell * L_shell_com + m_JAWS * L_JAWS_com) / m_total
-#         = (0.45 * 154.9 + 0.44 * 373.3) / 0.89
-#         = (69.7 + 164.3) / 0.89
-#         = 262.9 mm
+#         = (0.45 * 153.9 + 0.44 * 371.3) / 0.89
+#         = (69.3 + 163.4) / 0.89
+#         = 261.4 mm
 # Units: mm
 
 # --- Self-consistency checks (parameter-agnostic) ---

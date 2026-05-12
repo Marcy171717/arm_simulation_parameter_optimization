@@ -232,7 +232,7 @@ def calc_gravity_torque_elbow(forearm_mass_kg, com_from_elbow_mm, elbow_angle_de
     This replaces the old approximation of forearm_length_mm / 2.
 
     # Sanity check at theta=0 (forearm horizontal, worst case):
-    #   tau = 0.89 * 9.81 * 0.2629 * cos(0) = 2.30 Nm
+    #   tau = 0.89 * 9.81 * 0.2614 * cos(0) = 2.28 Nm
     #   (previously wrong: used L/2 = 0.230m giving 2.01 Nm)
 
     Parameters
@@ -340,12 +340,12 @@ def calc_cable_tension_required(forearm_mass_kg,
 
     F_cable = tau_needed / effective_moment_arm
 
-    # Sanity check (updated): at 90° elbow, 0.89 kg forearm, COM=262.9 mm, d=31 mm:
-    #   tau_gravity = 0.89 × 9.81 × 0.2629 × cos(90°) = 0 Nm (forearm vertical)
+    # Sanity check (updated): at 90° elbow, 0.89 kg forearm, COM=261.4 mm, d=31 mm:
+    #   tau_gravity = 0.89 × 9.81 × 0.2614 × cos(90°) = 0 Nm (forearm vertical)
     #   At 60° elbow:
-    #   tau_gravity = 0.89 × 9.81 × 0.2629 × cos(60°) = 1.15 Nm
+    #   tau_gravity = 0.89 × 9.81 × 0.2614 × cos(60°) = 1.14 Nm
     #   effective_arm = 0.031 × sin(60°) = 0.0268 m
-    #   F_cable = 1.15 / 0.0268 = 42.9 N  (vs old 37.3 N with wrong COM)
+    #   F_cable = 1.14 / 0.0268 = 42.5 N  (vs old 37.3 N with wrong COM)
     return F_cable
 
 
@@ -531,7 +531,7 @@ def simulate_arm_state(config):
         c["harness_attachment_x_mm"],
         c["harness_attachment_y_mm"],
         elbow_angle,
-        c["forearm_length_mm"]
+        c["prosthetic_forearm_tube_mm"]
     )
 
     # --- Gravity torque at mid-range elbow angle ---
@@ -545,7 +545,7 @@ def simulate_arm_state(config):
     elbow_spring_torque = 0.0
     elbow_spring_energy = 0.0
     if c["elbow_spring_engaged"]:
-        deflection = elbow_angle - c["elbow_spring_natural_angle_deg"]
+        deflection = c["elbow_spring_natural_angle_deg"] - elbow_angle
         elbow_spring_torque = calc_ESAR_spring_torque(
             c["elbow_spring_stiffness_Nm_per_rad"], deflection
         )

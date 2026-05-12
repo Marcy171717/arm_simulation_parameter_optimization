@@ -11,11 +11,17 @@ import re, os
 # ── Original default values ────────────────────────────────────────────
 DEFAULTS = {
     # Anthropometry
-    "forearm_length_mm":                            460,
-    "upper_arm_length_mm":                          330,
+    "upper_arm_length_mm":                          242.1,
     "residual_limb_fraction":                       0.6,
-    "user_body_mass_kg":                            70.0,
+    "user_body_mass_kg":                            73.0,
     "prosthetic_forearm_mass_kg":                   0.89,
+    # Forearm geometry (derived)
+    "sound_side_forearm_mm":                        266.9,
+    "sound_side_hand_mm":                           187.9,
+    "ICRC_length_reduction_mm":                     20.0,
+    "prosthetic_total_length_mm":                   434.8,
+    "prosthetic_forearm_tube_mm":                   307.8,
+    "prosthetic_COM_from_elbow_mm":                 261.4,
     # Cable system
     "cable_friction_coeff":                         0.1,
     "cable_stiffness_N_per_mm":                     None,

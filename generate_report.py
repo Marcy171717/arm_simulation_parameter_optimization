@@ -76,10 +76,15 @@ def set_cell_bg(cell, hex_color):
     tcPr.append(shd)
 
 
-def add_hyperlink_run(paragraph, url, display_text, superscript=False, size=8):
+def add_hyperlink_run(
+    paragraph, url, display_text, superscript=False, size=8, web_link_style=False
+):
     """
     Append a clickable hyperlink run to an existing paragraph.
     Falls back to plain blue text if url is empty.
+
+    web_link_style: if True, force classic blue + single underline (OOXML), so the link
+    reads clearly even when the document has no Hyperlink character style defined.
     """
     if not url:
         run = paragraph.add_run(display_text)
@@ -95,15 +100,28 @@ def add_hyperlink_run(paragraph, url, display_text, superscript=False, size=8):
     hl.set(qn("r:id"), r_id)
 
     rPr = OxmlElement("w:rPr")
-    rStyle = OxmlElement("w:rStyle")
-    rStyle.set(qn("w:val"), "Hyperlink")
-    rPr.append(rStyle)
+    if web_link_style:
+        # Explicit web-style link (Word default link blue, underline)
+        rfonts = OxmlElement("w:rFonts")
+        rfonts.set(qn("w:ascii"), "Calibri")
+        rfonts.set(qn("w:hAnsi"), "Calibri")
+        rPr.append(rfonts)
+        col = OxmlElement("w:color")
+        col.set(qn("w:val"), "0563C1")
+        rPr.append(col)
+        u_el = OxmlElement("w:u")
+        u_el.set(qn("w:val"), "single")
+        rPr.append(u_el)
+    else:
+        rStyle = OxmlElement("w:rStyle")
+        rStyle.set(qn("w:val"), "Hyperlink")
+        rPr.append(rStyle)
     if superscript:
         va = OxmlElement("w:vertAlign")
         va.set(qn("w:val"), "superscript")
         rPr.append(va)
     sz_el = OxmlElement("w:sz")
-    sz_el.set(qn("w:val"), str(size * 2))  # half-points
+    sz_el.set(qn("w:val"), str(int(size * 2)))  # half-points
     rPr.append(sz_el)
 
     r_el = OxmlElement("w:r")
@@ -333,6 +351,7 @@ def build_cover(doc):
         "Source code on GitHub",
         superscript=False,
         size=11,
+        web_link_style=True,
     )
 
     doc.add_paragraph()

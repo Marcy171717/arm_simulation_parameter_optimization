@@ -25,14 +25,14 @@ def test1_elbow_excursion(cfg):
     exc = calc_cable_excursion(60.0, 100.0, cfg["shoulder_to_cable_moment_arm_mm"])
     target = cfg["validation_elbow_full_flex_excursion_mm"]
     status = "PASS" if exc >= target else "FAIL"
-    return _result(status, "T1: Elbow excursion sanity (>=50.8mm at 60°/100mm)",
+    return _result(status, "T1: Elbow excursion sanity (>=50.8mm at 60deg/100mm)",
                    exc, target)
 
 
 def test2_efficiency_gain(cfg):
     """
     Validation target: shoulder flexion 15->60 deg increases system efficiency ~60%.
-    Source: Ayub et al. 2016, Figure 5, DOI:10.1177/0309364616650077 -- VERIFIED
+    [Ref#1: Ayub 2016 | DOI: https://doi.org/10.1177/0309364616650077 -- VERIFIED, Figure 5]
 
     WHY THIS TEST REPORTS WARN (not FAIL) -- model limitation explanation:
     -----------------------------------------------------------------------
@@ -85,22 +85,27 @@ def test2_efficiency_gain(cfg):
 def test3_cable_tension_upper(cfg):
     """At 90° elbow with 10N load, tension must < 257N."""
     t = calc_cable_tension_required(cfg["prosthetic_forearm_mass_kg"],
-        cfg["forearm_length_mm"], 90.0, cfg["lift_tab_distance_mm"],
+        cfg["prosthetic_COM_from_elbow_mm"], cfg["prosthetic_total_length_mm"],
+        90.0, cfg["lift_tab_distance_mm"],
         90.0, 10.0, cfg["constant_90_pulley_mode"], 0.0)
     target = cfg["validation_max_user_cable_force_N"]
     status = "PASS" if t < target else "FAIL"
-    return _result(status, "T3: Cable tension < 257N at 90°/10N load",
+    return _result(status, "T3: Cable tension < 257N at 90deg/10N load",
                    float(t), target)
 
 
 def test4_gravity_torque(cfg):
-    """At 0° elbow: gravity torque ≈ m*g*L/2 ≈ 2.0 Nm (±0.3)."""
+    """At 0° elbow: gravity torque ≈ m*g*L_com ≈ 2.28 Nm (±0.2).
+    Target updated May 2026: uses prosthetic_COM_from_elbow_mm (261 mm)
+    instead of forearm_length_mm/2 (old incorrect value of 230 mm).
+    Expected: 0.89 × 9.81 × 0.2614 = 2.28 Nm.
+    """
     tau = calc_gravity_torque_elbow(cfg["prosthetic_forearm_mass_kg"],
-        cfg["forearm_length_mm"], 0.0)
-    expected = cfg["prosthetic_forearm_mass_kg"] * 9.81 * (cfg["forearm_length_mm"]/1000/2)
-    status = "PASS" if abs(tau - expected) < 0.3 else "FAIL"
-    return _result(status, "T4: Gravity torque at 0° ≈ m·g·L/2",
-                   float(tau), expected, 0.3)
+        cfg["prosthetic_COM_from_elbow_mm"], 0.0)
+    expected = cfg["prosthetic_forearm_mass_kg"] * 9.81 * (cfg["prosthetic_COM_from_elbow_mm"] / 1000.0)
+    status = "PASS" if abs(tau - expected) < 0.2 else "FAIL"
+    return _result(status, "T4: Gravity torque at 0 deg ~ m*g*L_com (2.28 Nm)",
+                   float(tau), round(expected, 3), 0.2)
 
 
 def test5_prehensor_open_force(cfg):
@@ -135,8 +140,8 @@ def test7_efficiency_bounds(cfg):
                 all_valid = False
                 break
     status = "PASS" if all_valid else "FAIL"
-    return _result(status, "T7: Efficiency bounds 0 < η < 1 across all configs",
-                   1.0 if all_valid else 0.0, "0 < η < 1")
+    return _result(status, "T7: Efficiency bounds 0 < eta < 1 across all configs",
+                   1.0 if all_valid else 0.0, "0 < eta < 1")
 
 
 def test8_ROM_requirements(cfg):
@@ -147,8 +152,8 @@ def test8_ROM_requirements(cfg):
     wrist_ok = wrist_rom >= cfg["badminton_wrist_ROM_required_deg"]
     status = "PASS" if (elbow_ok and wrist_ok) else "WARN"
     return _result(status,
-        f"T8: ROM requirements (elbow {elbow_rom}°≥70.6°, wrist {wrist_rom}°≥85.9°)",
-        elbow_rom, f"elbow≥70.6, wrist≥85.9")
+        f"T8: ROM requirements (elbow {elbow_rom}deg>=70.6deg, wrist {wrist_rom}deg>=85.9deg)",
+        elbow_rom, f"elbow>=70.6, wrist>=85.9")
 
 
 def test9_excursion_conflict(cfg):
@@ -157,7 +162,7 @@ def test9_excursion_conflict(cfg):
             "name": "T9: Excursion conflict check",
             "value": 50.8, "target": "50.8 vs 38.1 mm",
             "tolerance": None,
-            "msg": "[WARN] T9: Excursion conflict — NAP cites 50.8 mm (2 in) for VO "
+            "msg": "[WARN] T9: Excursion conflict -- NAP cites 50.8 mm (2 in) for VO "
                    "hook open excursion. One UNVERIFIED source cited 38.1 mm (1.5 in). "
                    "Source of 38.1 mm could not be confirmed. Using NAP value (50.8 mm). "
                    "REQUIRES HUMAN VERIFICATION with TRS/Fillauer manufacturer spec."}
@@ -178,12 +183,12 @@ def test10_unverified_params(cfg):
         ("grip_force_target_badminton_N", "ESTIMATE, needs experimental verification"),
         ("spec_force_transfer_pct_BW", "Meaning unclear, DO NOT USE until clarified"),
         ("spec_elbow_flexion_ROM_deg", "Team Soft Spec List, no primary citation"),
-        ("spec_pronation_supination_ROM_deg", "No body-powered solution exists — KEY GAP"),
+        ("spec_pronation_supination_ROM_deg", "No body-powered solution exists -- KEY GAP"),
         ("spec_wrist_ROM_deg", "Team Soft Spec List, no primary citation"),
     ]
     lines = ["[WARN] T10: Unverified Parameters Report"]
     for param, note in flagged:
-        lines.append(f"  FLAG: {param} — {note}")
+        lines.append(f"  FLAG: {param} -- {note}")
     return {"status": "WARN", "name": "T10: Unverified parameters",
             "value": len(flagged), "target": "0 flags ideally",
             "tolerance": None, "msg": "\n".join(lines)}
@@ -202,7 +207,7 @@ def run_all_validations(cfg):
             results.append(t(cfg))
         except Exception as e:
             results.append({"status": "FAIL", "name": t.__name__,
-                            "msg": f"[FAIL] {t.__name__} — EXCEPTION: {e}"})
+                            "msg": f"[FAIL] {t.__name__} -- EXCEPTION: {e}"})
     return results
 
 
@@ -219,7 +224,7 @@ def print_validation_report(results):
     print("-" * 70)
     print(f"Summary: {n_pass} PASS | {n_fail} FAIL | {n_warn} WARN")
     if n_fail > 0:
-        print("\n⚠️  CRITICAL VALIDATION FAILURES DETECTED ⚠️")
+        print("\n*** CRITICAL VALIDATION FAILURES DETECTED ***")
         print("Results may not be trustworthy. Review failed tests above.")
     print("=" * 70)
 
