@@ -1,61 +1,47 @@
 {
-  "badminton_best_mode": "Constant 90 deg",
-  "badminton_score": 0.2989142372005783,
-  "badminton_params": {
-    "lift_tab_distance_mm": 49.99999938205635,
-    "wrist_spring_stiffness_Nm_per_rad": 20.298381387630915,
-    "elbow_spring_stiffness_Nm_per_rad": 1.0000000362010848,
-    "harness_attachment_y_mm": 111.54706632116411,
-    "shoulder_to_cable_moment_arm_mm": 71.36751612094181
-  },
-  "spec_params": {
-    "lift_tab_distance_mm": 49.999999342960955,
-    "wrist_spring_stiffness_Nm_per_rad": 6.33712620245614,
-    "elbow_spring_stiffness_Nm_per_rad": 1.0000000574385286,
-    "harness_attachment_y_mm": 148.25345634311503,
-    "shoulder_to_cable_moment_arm_mm": 108.94081593785316
-  },
-  "spec_min_tension_N": 42320.75787381311,
-  "sport_comparison": {
-    "badminton": {
-      "tension_N": 134.91548572264307,
-      "efficiency": 0.13169716611512342,
-      "wrist_energy_J": 0.7920052914454423,
-      "elbow_ROM_deg": 120.0,
-      "specs": "PASS",
-      "priority": "torque and ROM"
-    },
-    "billiards": {
-      "tension_N": 37.39939087134105,
-      "efficiency": 0.47508760759879115,
-      "wrist_energy_J": 0.0,
-      "elbow_ROM_deg": 120.0,
-      "specs": "PASS",
-      "priority": "precision and stability"
-    },
-    "croquet": {
-      "tension_N": 37.39939087134105,
-      "efficiency": 0.47508760759879115,
-      "wrist_energy_J": 0.0,
-      "elbow_ROM_deg": 120.0,
-      "specs": "PASS",
-      "priority": "low force, controlled"
-    },
-    "shuffleboard": {
-      "tension_N": 32.388822580645176,
-      "efficiency": 0.5485839162716347,
-      "wrist_energy_J": 0.0,
-      "elbow_ROM_deg": 120.0,
-      "specs": "PASS",
-      "priority": "constant force delivery"
-    },
-    "racquet_sports": {
-      "tension_N": 134.91548572264307,
-      "efficiency": 0.13169716611512342,
-      "wrist_energy_J": 0.7920052914454423,
-      "elbow_ROM_deg": 120.0,
-      "specs": "PASS",
-      "priority": "torque and ROM (similar to badminton)"
+  "smash_conditions": {
+    "elbow_angle_deg": 30.0,
+    "shoulder_flexion_deg": 60.0,
+    "cable_force_N": 257.0,
+    "sources": {
+      "elbow_angle": "Zhang et al. 2016, DOI: 10.1515/hukin-2016-0006",
+      "shoulder_flexion": "Ayub 2016, DOI: 10.1177/0309364616650077",
+      "cable_force": "Smit 2018, PMC5808823"
     }
+  },
+  "optimization": {
+    "free_parameters": {
+      "lift_tab_distance_mm": {
+        "bounds": [
+          15.0,
+          50.0
+        ],
+        "optimal": 50.0
+      },
+      "shoulder_to_cable_moment_arm_mm": {
+        "bounds": [
+          60.0,
+          150.0
+        ],
+        "optimal": 98.66
+      }
+    },
+    "note": "Torque = F * d * sin(elbow_deg) -- depends only on lift tab, not on shoulder moment arm at fixed F. Optimal lift tab = upper bound (50 mm). Shoulder moment arm is unconstrained at fixed F."
+  },
+  "results": {
+    "max_elbow_torque_Nm": 6.425,
+    "badminton_requirement_Nm": 28.31,
+    "requirement_met_by_cable_alone": false,
+    "torque_gap_Nm": 21.885,
+    "gap_note": "Static cable torque cannot meet the dynamic badminton requirement alone. ESAR spring stored energy and limb momentum contribute the remainder in practice."
+  },
+  "wrist_spring": {
+    "target_torque_Nm": 20.44,
+    "ROM_deg": 120.0,
+    "k_min_Nm_per_rad": 9.759,
+    "k_current_Nm_per_rad": 13.0,
+    "torque_at_current_k_Nm": 27.227,
+    "requirement_met": true,
+    "source": "Ramasamy et al. 2022, DOI: 10.3390/app12020880"
   }
 }
